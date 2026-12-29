@@ -369,7 +369,7 @@ function InstallPwaButton({ darkBg = false }) {
 // 4. FULL-SCREEN SCIENTIFIC LANDING & ANTI-CACHE AUTH SCREEN (WITH OWNER PORTAL)
 // ============================================================================
 function AuthScreen({ ctx }) {
-  const { isOnboardingRef, refreshAll, notify } = ctx;
+  const { isOnboardingRef, setSession, setProfile, setSchool, setTab, refreshAll, notify } = ctx;
   const [mode, setMode] = useState('login'); // 'login' | 'onboard' | 'owner'
   const [ownerSetupMode, setOwnerSetupMode] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -436,12 +436,36 @@ function AuthScreen({ ctx }) {
         throw new Error('Turn OFF "Confirm email" in Supabase Authentication -> Sign In / Providers.');
       }
 
-      const { error: rpcErr } = await supabase.rpc('onboard_school', {
+      const { data: regData, error: rpcErr } = await supabase.rpc('onboard_school', {
         p_school_name: schoolName.trim(),
         p_admin_name: adminName.trim(),
         p_admin_email: cleanEmail
       });
-      if (rpcErr) throw rpcErr;
+      if (rpcErr) {
+        await supabase.auth.signOut();
+        throw rpcErr;
+      }
+
+      // Immediately populate session, profile, and pending school state directly from RPC response
+      if (regData && regData.school_id) {
+        setSession(authData.session);
+        setProfile({
+          id: authData.user.id,
+          school_id: regData.school_id,
+          full_name: adminName.trim(),
+          email: cleanEmail,
+          role: 'admin',
+          is_super_admin: OWNER_EMAILS.includes(cleanEmail.toLowerCase())
+        });
+        setSchool({
+          id: regData.school_id,
+          reg_number: regData.reg_number,
+          school_code: regData.school_code,
+          name: regData.school_name,
+          approval_status: regData.approval_status || 'pending_approval',
+          subscription_plan: 'trial'
+        });
+      }
 
       setSchoolName('');
       setAdminName('');
@@ -449,7 +473,7 @@ function AuthScreen({ ctx }) {
       setAdminPass('');
       isOnboardingRef.current = false;
       await refreshAll();
-      notify('School registration submitted!');
+      notify(`Registered! Reg No: ${regData?.reg_number || 'Pending Review'}`);
     } catch (err) {
       isOnboardingRef.current = false;
       setError(err.message);
@@ -473,7 +497,12 @@ function AuthScreen({ ctx }) {
           email: cleanOwner,
           password: ownerPass
         });
-        if (signUpErr) throw signUpErr;
+        if (signUpErr) {
+          if (signUpErr.message.toLowerCase().includes('already')) {
+            throw new Error('Owner account already exists! Click "Sign In instead" below to enter with your password.');
+          }
+          throw signUpErr;
+        }
         if (!data.session) {
           throw new Error('Turn OFF "Confirm email" in Supabase Authentication -> Sign In / Providers.');
         }
@@ -488,6 +517,7 @@ function AuthScreen({ ctx }) {
       }
       setOwnerEmail('');
       setOwnerPass('');
+      setTab('owner');
       await refreshAll();
     } catch (err) {
       setError(err.message);
@@ -2528,12 +2558,6 @@ function MainApp() {
 
   const isOnboardingRef = useRef(false);
 
-  // Streamlined Finish Linking Form State
-  const [linkSchoolName, setLinkSchoolName] = useState('');
-  const [linkAdminName, setLinkAdminName] = useState('');
-  const [linkBusy, setLinkBusy] = useState(false);
-  const [linkError, setLinkError] = useState('');
-
   const notify = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => setToast(null), 4500);
@@ -2554,8 +2578,6 @@ function MainApp() {
 
     if (profErr) {
       notify(profErr.message, 'error');
-      setProfile(null);
-      setSchool(null);
       return;
     }
 
@@ -2581,7 +2603,7 @@ function MainApp() {
     ]);
 
     if (schRes.error) notify(schRes.error.message, 'error');
-    setSchool(schRes.data || null);
+    if (schRes.data) setSchool(schRes.data);
     setLabs(lRes.data || []); setStaff(sRes.data || []); setCatalogue(cRes.data || []);
     setBatches(baRes.data || []); setBookings(bkRes.data || []); setRequisitionItems(rqRes.data || []);
     setTemplates(tpRes.data || []); setProcurement(prRes.data || []); setTechLeave(lvRes.data || []);
@@ -2627,14 +2649,13 @@ function MainApp() {
     setProfile(null);
     setSchool(null);
     setSession(null);
-    setLinkSchoolName('');
-    setLinkAdminName('');
     setTab('dashboard');
     notify('Signed out safely');
   };
 
   const ctx = {
-    isOnboardingRef, school, session, profile, labs, staff, catalogue, batches, bookings,
+    isOnboardingRef, setSession, setProfile, setSchool, setTab,
+    school, session, profile, labs, staff, catalogue, batches, bookings,
     requisitionItems, templates, procurement, techLeave, breakages,
     refreshAll, signOut, notify
   };
@@ -2679,54 +2700,14 @@ function MainApp() {
     screenContent = (
       <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
-            <h2 className="text-base font-extrabold text-slate-900">Complete School Registration</h2>
-            <p className="text-xs text-slate-600">
-              Signed in as <strong>{session.user.email}</strong>. Enter your school and name to generate your unique Registration No. and submit for approval.
+          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 text-center space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold text-lg">M²</div>
+            <h2 className="text-base font-extrabold text-slate-900">Account Not Linked to a School</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              The account <strong>{session.user.email}</strong> does not have an active school workspace yet. Please sign out and register your school via the <strong>Register School</strong> tab, or ask your School Admin to create your staff login.
             </p>
-            {linkError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">{linkError}</div>
-            )}
-            <form
-              autoComplete="off"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setLinkBusy(true);
-                setLinkError('');
-                try {
-                  const { error } = await supabase.rpc('onboard_school', {
-                    p_school_name: linkSchoolName.trim(),
-                    p_admin_name: linkAdminName.trim(),
-                    p_admin_email: session.user.email
-                  });
-                  if (error) throw error;
-                  setLinkSchoolName('');
-                  setLinkAdminName('');
-                  await refreshAll();
-                  notify('School registration submitted!');
-                } catch (err) {
-                  setLinkError(err.message);
-                  notify(err.message, 'error');
-                } finally {
-                  setLinkBusy(false);
-                }
-              }}
-              className="space-y-3"
-            >
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
-                <input autoComplete="off" name="m2_link_school" required value={linkSchoolName} onChange={(e) => setLinkSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Your Full Name *</label>
-                <input autoComplete="off" name="m2_link_name" required value={linkAdminName} onChange={(e) => setLinkAdminName(e.target.value)} placeholder="Full Name" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
-              </div>
-              <button disabled={linkBusy} className="w-full rounded-xl bg-cyan-700 py-2.5 text-xs font-semibold text-white hover:bg-cyan-800 disabled:opacity-60 cursor-pointer">
-                {linkBusy ? 'Submitting...' : 'Complete School Setup'}
-              </button>
-            </form>
-            <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-600 cursor-pointer">
-              Sign Out
+            <button onClick={signOut} className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer">
+              Sign Out &amp; Return to Home
             </button>
           </div>
         </div>
@@ -2748,7 +2729,7 @@ function MainApp() {
             <p className="text-xs text-slate-600 leading-relaxed">
               {isRejected
                 ? `The registration for ${school.name} was not approved. Please contact Click & Draft for assistance.`
-                : `Thank you! ${school.name} has been registered and is awaiting review by the platform owner before laboratory features are activated.`}
+                : `Thank you! ${school.name} has been registered and sent to the Owner Console for approval. Once approved, you can sign in and access all laboratory features.`}
             </p>
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1">
               <p><strong>School Reg No.:</strong> <span className="font-mono text-cyan-800 font-bold">{school.reg_number}</span></p>
