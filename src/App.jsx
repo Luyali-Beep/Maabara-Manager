@@ -8,7 +8,8 @@ import {
   Calendar, CalendarClock, CalendarDays, CalendarPlus, Check, CheckCircle,
   CheckCircle2, Clock, Download, Edit3, FileDown, FileSpreadsheet, FlaskConical,
   KeyRound, LayoutDashboard, LogOut, MapPin, PackageCheck, PackagePlus, Plus,
-  Search, Settings, ShieldAlert, ShoppingCart, Trash2, UserPlus, UserX, X, XCircle
+  Search, Settings, ShieldAlert, ShoppingCart, Sparkles, Trash2, UserPlus,
+  UserX, X, XCircle
 } from 'lucide-react';
 import './index.css';
 
@@ -51,16 +52,18 @@ function downloadSurchargeSlipPdf({ school, record, itemName }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'portrait' });
   const schoolName = school?.name || 'Maabara Manager School';
 
-  doc.setFillColor(15, 118, 110);
+  doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, 148, 28, 'F');
+  doc.setFillColor(8, 145, 178);
+  doc.rect(0, 26, 148, 2, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
   doc.text(schoolName.toUpperCase(), 74, 12, { align: 'center' });
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(school?.motto_or_address || 'Science Department — Official Breakage Surcharge Slip', 74, 19, { align: 'center' });
-  doc.text(`Receipt Ref: ${record.receipt_ref}`, 74, 24, { align: 'center' });
+  doc.text(school?.motto_or_address || 'Science Department — Official Breakage Surcharge Slip', 74, 18.5, { align: 'center' });
+  doc.text(`Receipt Ref: ${record.receipt_ref}`, 74, 23.5, { align: 'center' });
 
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(11);
@@ -114,12 +117,14 @@ function downloadReportPdf({ school, title, subtitle, columns, rows, filename })
     format: 'a4'
   });
   const pageWidth = doc.internal.pageSize.getWidth();
-  doc.setFillColor(15, 118, 110);
+  doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, pageWidth, 24, 'F');
+  doc.setFillColor(8, 145, 178);
+  doc.rect(0, 23, pageWidth, 1.5, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text(school?.name || 'Maabara Manager', 14, 11);
+  doc.text(`${school?.name || 'Maabara Manager'} (${school?.school_code || ''})`, 14, 11);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text(`${title}  |  Generated: ${new Date().toLocaleString()}`, 14, 18);
@@ -133,8 +138,8 @@ function downloadReportPdf({ school, title, subtitle, columns, rows, filename })
     head: [columns],
     body: rows,
     styles: { fontSize: 8, cellPadding: 2.5 },
-    headStyles: { fillColor: [15, 118, 110], textColor: [255, 255, 255] },
-    alternateRowStyles: { fillColor: [248, 250, 252] }
+    headStyles: { fillColor: [8, 145, 178], textColor: [255, 255, 255] },
+    alternateRowStyles: { fillColor: [240, 249, 255] }
   });
   doc.save(`${filename}.pdf`);
 }
@@ -154,50 +159,119 @@ function downloadCsv({ columns, rows, filename }) {
 }
 
 // ============================================================================
-// 3. BRAND ANIMATIONS & PWA INSTALL BUTTON
+// 3. SCIENTIFIC BRAND ANIMATIONS (Atom Logo + Effervescent Conical Flask)
 // ============================================================================
-function AtomLogo({ animate = true, size = 34 }) {
+function AtomLogo({ animate = true, size = 34, darkBg = false }) {
+  const stroke1 = darkBg ? '#22d3ee' : '#0891b2';
+  const stroke2 = darkBg ? '#818cf8' : '#1e3a8a';
+  const stroke3 = darkBg ? '#34d399' : '#0e7490';
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className="shrink-0" aria-hidden="true">
-      <circle cx="32" cy="32" r="4.5" fill="#0f766e" />
+      <circle cx="32" cy="32" r="4.5" fill={darkBg ? '#22d3ee' : '#1e3a8a'} />
       <g className={animate ? 'animate-orbit-slow' : 'hover:animate-spin'}>
-        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(30 32 32)" stroke="#0f766e" strokeWidth="2.2" />
-        <circle cx="52.5" cy="44" r="2.8" fill="#14b8a6" />
+        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(30 32 32)" stroke={stroke1} strokeWidth="2.2" />
+        <circle cx="52.5" cy="44" r="2.8" fill={darkBg ? '#f472b6' : '#0891b2'} />
       </g>
       <g className={animate ? 'animate-orbit-reverse' : ''}>
-        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(-30 32 32)" stroke="#0d9488" strokeWidth="2.2" />
-        <circle cx="11.5" cy="44" r="2.8" fill="#0f766e" />
+        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(-30 32 32)" stroke={stroke2} strokeWidth="2.2" />
+        <circle cx="11.5" cy="44" r="2.8" fill={darkBg ? '#34d399' : '#1e3a8a'} />
       </g>
-      <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(90 32 32)" stroke="#5eead4" strokeWidth="1.8" />
+      <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(90 32 32)" stroke={stroke3} strokeWidth="1.8" />
     </svg>
   );
 }
 
-function BuretteLoader({ label = 'Preparing laboratory workspace...' }) {
+function EffervescentFlask({ label = '', darkBg = false, size = 148 }) {
+  const glassStroke = darkBg ? '#67e8f9' : '#0f172a';
+  const glassFill = darkBg ? 'rgba(15, 23, 42, 0.45)' : 'rgba(240, 249, 255, 0.85)';
   return (
-    <div className="flex flex-col items-center justify-center py-12 gap-4">
-      <svg width="84" height="124" viewBox="0 0 84 124" fill="none" aria-label="Loading">
-        <line x1="12" y1="116" x2="72" y2="116" stroke="#334155" strokeWidth="4" strokeLinecap="round" />
-        <line x1="20" y1="116" x2="20" y2="10" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
-        <line x1="20" y1="26" x2="42" y2="26" stroke="#475569" strokeWidth="2.5" />
-        <rect x="40" y="8" width="12" height="56" rx="2" stroke="#0f766e" strokeWidth="2.2" fill="#f0fdfa" />
-        <rect x="42" y="20" width="8" height="42" fill="#14b8a6" opacity="0.65" />
-        <line x1="40" y1="18" x2="45" y2="18" stroke="#0f766e" strokeWidth="1.2" />
-        <line x1="40" y1="28" x2="45" y2="28" stroke="#0f766e" strokeWidth="1.2" />
-        <line x1="40" y1="38" x2="45" y2="38" stroke="#0f766e" strokeWidth="1.2" />
-        <line x1="40" y1="48" x2="45" y2="48" stroke="#0f766e" strokeWidth="1.2" />
-        <rect x="37" y="58" width="18" height="4" rx="1" fill="#0f766e" />
-        <path d="M44 64 L48 64 L46.5 72 L45.5 72 Z" fill="#0f766e" />
-        <circle cx="46" cy="75" r="2.5" fill="#0d9488" className="animate-drop" />
-        <path d="M40 90 L52 90 L52 96 L62 113 Q63 115 60 115 L32 115 Q29 115 30 113 L40 96 Z" stroke="#0f766e" strokeWidth="2.2" fill="#ffffff" />
-        <path d="M34 108 L58 108 L61 114 L31 114 Z" fill="#2dd4bf" className="animate-flask-fill" />
+    <div className="flex flex-col items-center justify-center gap-3">
+      <svg
+        width={size}
+        height={Math.round(size * 1.15)}
+        viewBox="0 0 160 184"
+        fill="none"
+        aria-label="Effervescent conical flask animation"
+      >
+        <defs>
+          <linearGradient id="reagentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#06b6d4" />
+            <stop offset="52%" stopColor="#3b82f6" />
+            <stop offset="100%" stopColor="#d946ef" />
+          </linearGradient>
+          <linearGradient id="foamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#f0abfc" />
+            <stop offset="100%" stopColor="#22d3ee" />
+          </linearGradient>
+          <clipPath id="flaskInterior">
+            <path d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z" />
+          </clipPath>
+        </defs>
+
+        {/* Subtle glowing aura behind flask */}
+        <circle cx="80" cy="116" r="54" fill={darkBg ? '#06b6d4' : '#38bdf8'} opacity={darkBg ? '0.12' : '0.15'} />
+
+        {/* Colored Reagents Inside Conical Flask */}
+        <g clipPath="url(#flaskInterior)">
+          <rect x="20" y="92" width="120" height="75" fill="url(#reagentGrad)" className="animate-reagent-glow" />
+          {/* Secondary emerald reaction swirl band */}
+          <path d="M20 128 Q55 118 85 128 T142 124 L142 166 L20 166 Z" fill="#10b981" opacity="0.45" />
+          {/* Rising Effervescence Bubbles Inside Liquid & Neck */}
+          <circle cx="56" cy="150" r="4" fill="#a5f3fc" className="animate-bubble-1" />
+          <circle cx="82" cy="154" r="5" fill="#f5d0fe" className="animate-bubble-2" />
+          <circle cx="102" cy="148" r="3.5" fill="#6ee7b7" className="animate-bubble-3" />
+          <circle cx="72" cy="134" r="3.8" fill="#ffffff" opacity="0.85" className="animate-bubble-2" />
+          <circle cx="89" cy="126" r="3" fill="#a5f3fc" className="animate-bubble-1" />
+          <circle cx="78" cy="108" r="3.5" fill="#f0abfc" className="animate-bubble-3" />
+        </g>
+
+        {/* Effervescent Colored Foam Cresting at the Mouth */}
+        <g className="animate-foam-1">
+          <circle cx="67" cy="43" r="9.5" fill="url(#foamGrad)" />
+          <circle cx="80" cy="37" r="12" fill="#f0abfc" />
+          <circle cx="94" cy="43" r="9" fill="#67e8f9" />
+        </g>
+        <g className="animate-foam-2">
+          <circle cx="74" cy="47" r="8" fill="#6ee7b7" opacity="0.9" />
+          <circle cx="87" cy="46" r="8.5" fill="#e879f9" opacity="0.9" />
+          <circle cx="80" cy="27" r="4.5" fill="#a5f3fc" opacity="0.85" />
+        </g>
+
+        {/* Overflowing Effervescence Droplets Spilling Over the Rim */}
+        <g className="animate-spill-left">
+          <circle cx="58" cy="47" r="4.5" fill="#e879f9" />
+          <circle cx="55" cy="54" r="3" fill="#22d3ee" />
+        </g>
+        <g className="animate-spill-right">
+          <circle cx="102" cy="47" r="4.5" fill="#22d3ee" />
+          <circle cx="105" cy="55" r="3" fill="#34d399" />
+        </g>
+
+        {/* Conical Flask Glass Body & Lip */}
+        <path
+          d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z"
+          stroke={glassStroke}
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+          fill={glassFill}
+          fillOpacity="0.18"
+        />
+        {/* Flared Flask Rim */}
+        <rect x="57" y="42" width="46" height="6" rx="3" stroke={glassStroke} strokeWidth="2.8" fill={darkBg ? '#0f172a' : '#ffffff'} />
+
+        {/* Graduation Marks */}
+        <line x1="88" y1="104" x2="102" y2="104" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <line x1="93" y1="122" x2="110" y2="122" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <line x1="98" y1="140" x2="118" y2="140" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
       </svg>
-      <p className="text-sm font-medium text-teal-800">{label}</p>
+      {label && (
+        <p className={`text-sm font-semibold ${darkBg ? 'text-cyan-200' : 'text-slate-700'}`}>{label}</p>
+      )}
     </div>
   );
 }
 
-function InstallPwaButton() {
+function InstallPwaButton({ darkBg = false }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(() =>
     window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
@@ -226,7 +300,11 @@ function InstallPwaButton() {
   return (
     <button
       onClick={handleInstall}
-      className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-teal-700 active:scale-95 transition cursor-pointer"
+      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-sm active:scale-95 transition cursor-pointer ${
+        darkBg
+          ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+          : 'bg-cyan-600 text-white hover:bg-cyan-700'
+      }`}
     >
       <Download className="h-3.5 w-3.5" />
       <span>Install App</span>
@@ -235,10 +313,10 @@ function InstallPwaButton() {
 }
 
 // ============================================================================
-// 4. AUTH & NEW SCHOOL ONBOARDING SCREEN
+// 4. FULL-SCREEN SCIENTIFIC LANDING & MULTI-TENANT AUTH SCREEN
 // ============================================================================
 function AuthScreen({ ctx }) {
-  const { school, hostname, isDevOrPreviewHost, availableSchools, setSchool, refreshAll, notify } = ctx;
+  const { refreshAll, notify } = ctx;
   const [mode, setMode] = useState('login');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -247,7 +325,7 @@ function AuthScreen({ ctx }) {
   const [password, setPassword] = useState('');
 
   const [schoolName, setSchoolName] = useState('');
-  const [customDomain, setCustomDomain] = useState(hostname);
+  const [schoolCode, setSchoolCode] = useState('');
   const [motto, setMotto] = useState('');
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
@@ -259,15 +337,8 @@ function AuthScreen({ ctx }) {
     setBusy(true);
     setError('');
     try {
-      const { data, error: signErr } = await supabase.auth.signInWithPassword({ email, password });
+      const { error: signErr } = await supabase.auth.signInWithPassword({ email, password });
       if (signErr) throw signErr;
-      if (school && !isDevOrPreviewHost) {
-        const { data: prof } = await supabase.from('profiles').select('school_id').eq('id', data.user.id).single();
-        if (prof && prof.school_id !== school.id) {
-          await supabase.auth.signOut();
-          throw new Error(`This account does not belong to ${school.name}.`);
-        }
-      }
       await refreshAll();
       notify('Welcome back!');
     } catch (err) {
@@ -285,11 +356,11 @@ function AuthScreen({ ctx }) {
       const { data: authData, error: signUpErr } = await supabase.auth.signUp({ email: adminEmail, password: adminPass });
       if (signUpErr) throw signUpErr;
       if (!authData.session) {
-        throw new Error('Turn OFF "Confirm email" in Supabase Authentication -> Sign In / Providers to allow instant onboarding.');
+        throw new Error('Turn OFF "Confirm email" in Supabase Authentication -> Sign In / Providers.');
       }
       const { error: rpcErr } = await supabase.rpc('onboard_school', {
         p_school_name: schoolName,
-        p_custom_domain: customDomain,
+        p_school_code: schoolCode,
         p_motto: motto,
         p_labs: labNames.filter((l) => l.trim() !== ''),
         p_admin_name: adminName,
@@ -306,49 +377,97 @@ function AuthScreen({ ctx }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-teal-50/40 to-slate-100 flex flex-col justify-center p-4">
-      <div className="max-w-md w-full mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-        <div className="bg-teal-700 px-6 py-5 text-white flex items-center justify-between">
+    <div className="min-h-screen bg-slate-950 grid lg:grid-cols-12">
+      {/* Left Wide Scientific Hero Showcase */}
+      <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-950 text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-between">
+        <div
+          className="absolute inset-0 opacity-15 pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(circle at 1px 1px, #38bdf8 1px, transparent 0)',
+            backgroundSize: '28px 28px'
+          }}
+        />
+
+        {/* Top Brand Row */}
+        <div className="relative z-10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="bg-white rounded-xl p-1.5 shadow-sm">
-              <AtomLogo animate={true} size={32} />
+            <div className="bg-slate-900/80 border border-cyan-500/30 rounded-2xl p-2 shadow-lg">
+              <AtomLogo animate={true} size={36} darkBg={true} />
             </div>
             <div>
-              <h1 className="text-lg font-extrabold tracking-tight">M² | Maabara Manager</h1>
-              <p className="text-xs text-teal-100 truncate max-w-[205px]">
-                {school ? school.name : `Domain: ${hostname}`}
-              </p>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                M² <span className="text-cyan-400">|</span> Maabara Manager
+              </h1>
+              <p className="text-xs text-cyan-200/80">Unified Science Laboratory Operations Platform</p>
             </div>
           </div>
-          <InstallPwaButton />
+          <InstallPwaButton darkBg={true} />
         </div>
 
-        <div className="p-6">
-          {isDevOrPreviewHost && availableSchools.length > 0 && mode === 'login' && (
-            <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs">
-              <label className="block font-semibold text-amber-900 mb-1">Preview Host School Switcher</label>
-              <select
-                value={school?.id || ''}
-                onChange={(e) => {
-                  const chosen = availableSchools.find((s) => s.id === e.target.value);
-                  setSchool(chosen);
-                  if (chosen) localStorage.setItem('m2_dev_school_id', chosen.id);
-                }}
-                className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-slate-800"
-              >
-                {availableSchools.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} ({s.custom_domain})</option>
-                ))}
-              </select>
+        {/* Center Hero Visual + Value Proposition */}
+        <div className="relative z-10 my-8 lg:my-0 grid md:grid-cols-12 items-center gap-6">
+          <div className="md:col-span-7 space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 px-3 py-1 text-[11px] font-semibold text-cyan-300">
+              <Sparkles className="w-3.5 h-3.5" /> Chemistry • Biology • Physics
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight text-white">
+              Precision Control for Every Bench, Reagent &amp; Practical.
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Manage shared multi-room catalogues, clash-free lab schedules with smart 40-minute reset buffers, FEFO chemical expiry alerts, and student breakage surcharge receipts—all isolated securely for your school.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                <p className="text-xs font-bold text-cyan-300">Smart Buffers</p>
+                <p className="text-[11px] text-slate-300 mt-0.5">40m prep lock for practicals; 0m for study visits.</p>
+              </div>
+              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                <p className="text-xs font-bold text-fuchsia-300">Expiry Watch</p>
+                <p className="text-[11px] text-slate-300 mt-0.5">1-year, 6-month &amp; expired batch alerts.</p>
+              </div>
+              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                <p className="text-xs font-bold text-emerald-300">Surcharge Slips</p>
+                <p className="text-[11px] text-slate-300 mt-0.5">Track admission numbers, waivers &amp; PDF receipts.</p>
+              </div>
+              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                <p className="text-xs font-bold text-sky-300">Tenant Isolated</p>
+                <p className="text-[11px] text-slate-300 mt-0.5">Every school operates privately under one portal.</p>
+              </div>
             </div>
-          )}
+          </div>
+
+          <div className="md:col-span-5 flex justify-center">
+            <EffervescentFlask darkBg={true} size={175} />
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 border-t border-white/10 pt-4">
+          <span>Installable PWA • Works seamlessly on Desktop, Tablet &amp; Mobile</span>
+          <span className="font-mono text-cyan-300/80">M² Scientific Suite</span>
+        </div>
+      </div>
+
+      {/* Right Spacious Login / Register School Panel */}
+      <div className="lg:col-span-5 bg-slate-50 flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
+          <div className="mb-6">
+            <h3 className="text-xl font-extrabold text-slate-900">
+              {mode === 'login' ? 'Sign In to Your School Lab' : 'Register Your School Workspace'}
+            </h3>
+            <p className="text-xs text-slate-500 mt-1">
+              {mode === 'login'
+                ? 'Your account automatically opens only your school’s isolated workspace.'
+                : 'Create a private laboratory portal with custom rooms and staff roles.'}
+            </p>
+          </div>
 
           <div className="flex rounded-xl bg-slate-100 p-1 mb-5">
             <button
               type="button"
               onClick={() => { setMode('login'); setError(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                mode === 'login' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600'
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                mode === 'login' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" /> Staff Sign In
@@ -356,11 +475,11 @@ function AuthScreen({ ctx }) {
             <button
               type="button"
               onClick={() => { setMode('onboard'); setError(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                mode === 'onboard' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600'
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                mode === 'onboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Building2 className="w-3.5 h-3.5" /> Setup New School
+              <Building2 className="w-3.5 h-3.5" /> Register New School
             </button>
           </div>
 
@@ -372,25 +491,44 @@ function AuthScreen({ ctx }) {
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Staff Email</label>
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tech@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tech@school.ac.ke"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
+                />
               </div>
-              <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 transition cursor-pointer">
-                {busy ? 'Signing in...' : 'Sign In to Laboratory'}
+              <button
+                disabled={busy}
+                className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer shadow-md"
+              >
+                {busy ? 'Authenticating...' : 'Enter Laboratory Workspace'}
               </button>
             </form>
           ) : (
-            <form onSubmit={handleOnboard} className="space-y-3.5 max-h-[65vh] overflow-y-auto pr-1">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
-                <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Rift Valley High School" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Custom Domain *</label>
-                <input required value={customDomain} onChange={(e) => setCustomDomain(e.target.value)} placeholder="lab.yourschool.ac.ke" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <form onSubmit={handleOnboard} className="space-y-3.5 max-h-[60vh] overflow-y-auto pr-1">
+              <div className="grid sm:grid-cols-3 gap-2.5">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
+                  <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Natewa High School" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">School Code</label>
+                  <input value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} placeholder="Auto / NHS" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" />
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Motto / Address (Shown on Reports)</label>
@@ -399,7 +537,7 @@ function AuthScreen({ ctx }) {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-semibold text-slate-700">Laboratories / Prep Rooms</label>
-                  <button type="button" onClick={() => setLabNames([...labNames, ''])} className="text-xs font-semibold text-teal-700 inline-flex items-center gap-0.5 cursor-pointer">
+                  <button type="button" onClick={() => setLabNames([...labNames, ''])} className="text-xs font-semibold text-cyan-700 inline-flex items-center gap-0.5 cursor-pointer">
                     <Plus className="w-3.5 h-3.5" /> Add Lab
                   </button>
                 </div>
@@ -427,7 +565,7 @@ function AuthScreen({ ctx }) {
                 <input type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
                 <input type="password" required minLength={6} value={adminPass} onChange={(e) => setAdminPass(e.target.value)} placeholder="Password (min 6 chars)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
               </div>
-              <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 transition cursor-pointer">
+              <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer">
                 {busy ? 'Creating School Workspace...' : 'Create School & Sign In'}
               </button>
             </form>
@@ -504,23 +642,23 @@ function DashboardTab({ ctx, onNavigate }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm border-l-4 border-l-amber-500">
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Low Stock Alerts</span><AlertTriangle className="w-4 h-4 text-amber-500" /></div>
           <p className="text-2xl font-extrabold text-slate-900 mt-1">{lowStockItems.length}</p>
           <p className="text-xs text-slate-500 mt-0.5">Items below threshold</p>
         </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Expiry Watchlist</span><FlaskConical className="w-4 h-4 text-orange-500" /></div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm border-l-4 border-l-fuchsia-500">
+          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Expiry Watchlist</span><FlaskConical className="w-4 h-4 text-fuchsia-600" /></div>
           <p className="text-2xl font-extrabold text-slate-900 mt-1">{expiryAlerts.length}</p>
           <p className="text-xs text-slate-500 mt-0.5">Expired, &lt;6m or &lt;1yr</p>
         </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm border-l-4 border-l-rose-500">
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Overdue Surcharges</span><ShieldAlert className="w-4 h-4 text-rose-500" /></div>
           <p className="text-2xl font-extrabold text-slate-900 mt-1">{overdueSurcharges.length}</p>
           <p className="text-xs text-slate-500 mt-0.5">Past payment deadline</p>
         </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Upcoming Sessions</span><CalendarClock className="w-4 h-4 text-teal-600" /></div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm border-l-4 border-l-cyan-600">
+          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold"><span>Upcoming Sessions</span><CalendarClock className="w-4 h-4 text-cyan-600" /></div>
           <p className="text-2xl font-extrabold text-slate-900 mt-1">{upcomingBookings.length}</p>
           <p className="text-xs text-slate-500 mt-0.5">Across {labs.length} labs</p>
         </div>
@@ -540,7 +678,7 @@ function DashboardTab({ ctx, onNavigate }) {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-slate-800">Low Stock Items</h2>
-            <button onClick={() => onNavigate('catalogue')} className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer">View Catalogue</button>
+            <button onClick={() => onNavigate('catalogue')} className="text-xs font-semibold text-cyan-700 hover:underline cursor-pointer">View Catalogue</button>
           </div>
           {lowStockItems.length === 0 ? <p className="text-xs text-slate-500 py-4">All items are well stocked.</p> : (
             <div className="space-y-2.5 max-h-64 overflow-y-auto">
@@ -564,7 +702,7 @@ function DashboardTab({ ctx, onNavigate }) {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-slate-800">Reagent Expiry Alerts (1 Yr / 6 Mo / Expired)</h2>
-            <button onClick={() => onNavigate('catalogue')} className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer">Manage Batches</button>
+            <button onClick={() => onNavigate('catalogue')} className="text-xs font-semibold text-cyan-700 hover:underline cursor-pointer">Manage Batches</button>
           </div>
           {expiryAlerts.length === 0 ? <p className="text-xs text-slate-500 py-4">No reagents expiring within 12 months.</p> : (
             <div className="space-y-2.5 max-h-64 overflow-y-auto">
@@ -587,14 +725,14 @@ function DashboardTab({ ctx, onNavigate }) {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-slate-800">Upcoming Lab Schedule</h2>
-            <button onClick={() => onNavigate('bookings')} className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer">Open Bookings</button>
+            <button onClick={() => onNavigate('bookings')} className="text-xs font-semibold text-cyan-700 hover:underline cursor-pointer">Open Bookings</button>
           </div>
           {upcomingBookings.length === 0 ? <p className="text-xs text-slate-500 py-4">No upcoming sessions scheduled.</p> : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {upcomingBookings.map((bk) => (
-                <div key={bk.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <div key={bk.id} className="p-3 rounded-xl border border-slate-200 bg-sky-50/40">
                   <div className="flex items-center justify-between mb-1">
-                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${bk.session_type === 'practical' ? 'bg-teal-100 text-teal-800' : 'bg-indigo-100 text-indigo-800'}`}>
+                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${bk.session_type === 'practical' ? 'bg-cyan-100 text-cyan-900' : 'bg-indigo-100 text-indigo-800'}`}>
                       {bk.session_type === 'practical' ? 'Practical (+40m buffer)' : 'Study Visit'}
                     </span>
                     <span className="text-[10px] font-semibold uppercase text-slate-500">{bk.status}</span>
@@ -715,7 +853,7 @@ function CatalogueTab({ ctx }) {
       <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search apparatus, reagents, code, or storage shelf..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-teal-600 focus:outline-none" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search apparatus, reagents, code, or storage shelf..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-cyan-600 focus:outline-none" />
         </div>
         <div className="flex gap-2">
           <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white">
@@ -734,7 +872,7 @@ function CatalogueTab({ ctx }) {
                 });
                 setShowItemModal(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-cyan-800 cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Add Item
             </button>
@@ -758,13 +896,13 @@ function CatalogueTab({ ctx }) {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">{item.item_code}</span>
-                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.category === 'apparatus' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>{item.category}</span>
+                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.category === 'apparatus' ? 'bg-blue-100 text-blue-800' : 'bg-fuchsia-100 text-fuchsia-800'}`}>{item.category}</span>
                     {item.hazard_tag && item.hazard_tag !== 'None' && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">{item.hazard_tag}</span>}
                     {isLow && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Low Stock</span>}
                   </div>
                   <h3 className="text-base font-bold text-slate-900 mt-1.5">{item.name}</h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Total Available: <strong className="text-teal-700">{displayQty}</strong> • Threshold: {item.low_stock_threshold} • Cost: KES {Number(item.replacement_cost).toFixed(0)}
+                    Total Available: <strong className="text-cyan-700">{displayQty}</strong> • Threshold: {item.low_stock_threshold} • Cost: KES {Number(item.replacement_cost).toFixed(0)}
                   </p>
                 </div>
 
@@ -775,7 +913,7 @@ function CatalogueTab({ ctx }) {
                         setBatchModalItem(item);
                         setBatchForm({ lab_id: labs[0]?.id || '', storage_spot: '', quantity_base: '', containers_count: 1, expiry_date: '', batch_ref: '' });
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-cyan-50 border border-cyan-200 px-2.5 py-1.5 text-xs font-semibold text-cyan-900 hover:bg-cyan-100 cursor-pointer"
                     >
                       <PackagePlus className="w-3.5 h-3.5" /> Add Stock Batch
                     </button>
@@ -813,7 +951,7 @@ function CatalogueTab({ ctx }) {
                         <div key={b.id} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                           <div>
                             <div className="flex items-center gap-1 font-semibold text-slate-800">
-                              <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                              <MapPin className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
                               <span>{labName} — {b.storage_spot}</span>
                             </div>
                             <p className="text-[11px] text-slate-600 mt-0.5">
@@ -841,29 +979,22 @@ function CatalogueTab({ ctx }) {
       </div>
 
       {showItemModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={saveItem} className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3.5 shadow-xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-slate-900">{editingItem ? 'Edit Catalogue Item' : 'Add Catalogue Item'}</h3>
             <div className="grid grid-cols-2 gap-3">
+              <div><label className="block text-xs font-semibold mb-1">Item Code</label><input required value={itemForm.item_code} onChange={(e) => setItemForm({ ...itemForm, item_code: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" /></div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Item Code</label>
-                <input required value={itemForm.item_code} onChange={(e) => setItemForm({ ...itemForm, item_code: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                <label className="block text-xs font-semibold mb-1">Category</label>
                 <select value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                  <option value="apparatus">Apparatus</option>
-                  <option value="reagent">Reagent</option>
+                  <option value="apparatus">Apparatus</option><option value="reagent">Reagent</option>
                 </select>
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Item Name</label>
-              <input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} placeholder="e.g. 250ml Conical Flask or Hydrochloric Acid" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            </div>
+            <div><label className="block text-xs font-semibold mb-1">Item Name</label><input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} placeholder="e.g. 250ml Conical Flask or Hydrochloric Acid" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Quantification Mode</label>
+                <label className="block text-xs font-semibold mb-1">Quantification Mode</label>
                 <select
                   value={itemForm.unit_mode}
                   onChange={(e) => {
@@ -878,85 +1009,58 @@ function CatalogueTab({ ctx }) {
                   <option value="containers_and_mass_vol">Containers + Mass/Volume</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Unit Label</label>
-                <input required value={itemForm.base_unit} onChange={(e) => setItemForm({ ...itemForm, base_unit: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+              <div><label className="block text-xs font-semibold mb-1">Unit Label</label><input required value={itemForm.base_unit} onChange={(e) => setItemForm({ ...itemForm, base_unit: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             </div>
             {itemForm.unit_mode === 'containers_and_mass_vol' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Capacity per Container ({itemForm.base_unit})</label>
-                <input type="number" step="0.01" required value={itemForm.container_capacity} onChange={(e) => setItemForm({ ...itemForm, container_capacity: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+              <div><label className="block text-xs font-semibold mb-1">Capacity per Container ({itemForm.base_unit})</label><input type="number" step="0.01" required value={itemForm.container_capacity} onChange={(e) => setItemForm({ ...itemForm, container_capacity: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             )}
             <div className="grid grid-cols-3 gap-3">
+              <div><label className="block text-xs font-semibold mb-1">Low Threshold</label><input type="number" step="0.01" required value={itemForm.low_stock_threshold} onChange={(e) => setItemForm({ ...itemForm, low_stock_threshold: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Low Threshold</label>
-                <input type="number" step="0.01" required value={itemForm.low_stock_threshold} onChange={(e) => setItemForm({ ...itemForm, low_stock_threshold: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Hazard Tag</label>
+                <label className="block text-xs font-semibold mb-1">Hazard Tag</label>
                 <select value={itemForm.hazard_tag} onChange={(e) => setItemForm({ ...itemForm, hazard_tag: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                   <option value="None">None</option><option value="Fragile">Fragile</option><option value="Corrosive">Corrosive</option><option value="Flammable">Flammable</option><option value="Toxic">Toxic</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Unit Cost (KES)</label>
-                <input type="number" step="0.01" required value={itemForm.replacement_cost} onChange={(e) => setItemForm({ ...itemForm, replacement_cost: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+              <div><label className="block text-xs font-semibold mb-1">Unit Cost (KES)</label><input type="number" step="0.01" required value={itemForm.replacement_cost} onChange={(e) => setItemForm({ ...itemForm, replacement_cost: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowItemModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer">Cancel</button>
-              <button className="px-4 py-2 text-xs font-semibold bg-teal-700 text-white rounded-xl cursor-pointer">Save Item</button>
+              <button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Save Item</button>
             </div>
           </form>
         </div>
       )}
 
       {batchModalItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={saveBatch} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Add Stock Batch: {batchModalItem.name}</h3>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Room / Lab Stored In</label>
+              <label className="block text-xs font-semibold mb-1">Room / Lab Stored In</label>
               <select value={batchForm.lab_id} onChange={(e) => setBatchForm({ ...batchForm, lab_id: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 <option value="">Shared Prep Store (All Labs)</option>
                 {labs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Exact Shelf / Cabinet Location *</label>
-              <input required value={batchForm.storage_spot} onChange={(e) => setBatchForm({ ...batchForm, storage_spot: e.target.value })} placeholder="e.g. Cabinet B2 - Top Shelf" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            </div>
+            <div><label className="block text-xs font-semibold mb-1">Exact Shelf / Cabinet Location *</label><input required value={batchForm.storage_spot} onChange={(e) => setBatchForm({ ...batchForm, storage_spot: e.target.value })} placeholder="e.g. Cabinet B2 - Top Shelf" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             <div className="grid grid-cols-2 gap-3">
               {batchModalItem.unit_mode !== 'containers_only' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Quantity ({batchModalItem.base_unit}) *</label>
-                  <input type="number" step="0.01" required value={batchForm.quantity_base} onChange={(e) => setBatchForm({ ...batchForm, quantity_base: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                </div>
+                <div><label className="block text-xs font-semibold mb-1">Quantity ({batchModalItem.base_unit}) *</label><input type="number" step="0.01" required value={batchForm.quantity_base} onChange={(e) => setBatchForm({ ...batchForm, quantity_base: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               )}
               {(batchModalItem.unit_mode === 'containers_only' || batchModalItem.unit_mode === 'containers_and_mass_vol') && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Containers Count *</label>
-                  <input type="number" required value={batchForm.containers_count} onChange={(e) => setBatchForm({ ...batchForm, containers_count: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                </div>
+                <div><label className="block text-xs font-semibold mb-1">Containers Count *</label><input type="number" required value={batchForm.containers_count} onChange={(e) => setBatchForm({ ...batchForm, containers_count: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Batch Ref</label>
-                <input value={batchForm.batch_ref} onChange={(e) => setBatchForm({ ...batchForm, batch_ref: e.target.value })} placeholder="LOT-2026" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+              <div><label className="block text-xs font-semibold mb-1">Batch Ref</label><input value={batchForm.batch_ref} onChange={(e) => setBatchForm({ ...batchForm, batch_ref: e.target.value })} placeholder="LOT-2026" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               {batchModalItem.category === 'reagent' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Expiry Date</label>
-                  <input type="date" value={batchForm.expiry_date} onChange={(e) => setBatchForm({ ...batchForm, expiry_date: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                </div>
+                <div><label className="block text-xs font-semibold mb-1">Expiry Date</label><input type="date" value={batchForm.expiry_date} onChange={(e) => setBatchForm({ ...batchForm, expiry_date: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               )}
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setBatchModalItem(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer">Cancel</button>
-              <button className="px-4 py-2 text-xs font-semibold bg-teal-700 text-white rounded-xl cursor-pointer">Save Batch</button>
+              <button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Save Batch</button>
             </div>
           </form>
         </div>
@@ -989,10 +1093,11 @@ function BookingsTab({ ctx }) {
 
   const allTechs = useMemo(() => staff.filter((s) => s.role === 'main_tech' || s.role === 'assistant_tech'), [staff]);
 
-  const unavailableTechsOnFormDate = useMemo(() => {
-    return techLeave.filter((l) => l.start_date <= form.booking_date && l.end_date >= form.booking_date)
-      .map((l) => ({ ...l, name: staff.find((s) => s.id === l.tech_id)?.full_name || 'Technician' }));
-  }, [techLeave, form.booking_date, staff]);
+  const unavailableTechsOnFormDate = useMemo(() =>
+    techLeave.filter((l) => l.start_date <= form.booking_date && l.end_date >= form.booking_date)
+      .map((l) => ({ ...l, name: staff.find((s) => s.id === l.tech_id)?.full_name || 'Technician' })),
+    [techLeave, form.booking_date, staff]
+  );
 
   const allTechsUnavailable = allTechs.length > 0 && unavailableTechsOnFormDate.length >= allTechs.length;
 
@@ -1176,7 +1281,7 @@ function BookingsTab({ ctx }) {
     <div className="space-y-6">
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Calendar className="w-5 h-5 text-teal-700" />
+          <Calendar className="w-5 h-5 text-cyan-700" />
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-400">Viewing Date Schedule</label>
             <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1 mt-0.5" />
@@ -1184,7 +1289,7 @@ function BookingsTab({ ctx }) {
         </div>
         <button
           onClick={() => { setForm((p) => ({ ...p, lab_id: labs[0]?.id || '', booking_date: selectedDate })); setShowBookingModal(true); }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-800 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-cyan-800 cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Book Lab & Requisition
         </button>
@@ -1201,7 +1306,7 @@ function BookingsTab({ ctx }) {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-teal-800 bg-teal-100 px-2 py-0.5 rounded-md">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'}</span>
+                        <span className="text-xs font-bold text-cyan-900 bg-cyan-100 px-2 py-0.5 rounded-md">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'}</span>
                         <span className="text-xs font-mono font-bold text-slate-700 inline-flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" /> {bk.start_time.slice(0, 5)}–{bk.end_time.slice(0, 5)}
                           {bk.buffer_minutes > 0 && <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">+40m buffer</span>}
@@ -1226,7 +1331,7 @@ function BookingsTab({ ctx }) {
                         </>
                       )}
                       {isTechOrAdmin && bk.status === 'approved' && <button onClick={() => openStockFlow(bk, 'issue')} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Distribute Items</button>}
-                      {isTechOrAdmin && bk.status === 'in_progress' && <button onClick={() => openStockFlow(bk, 'return')} className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Return & Close</button>}
+                      {isTechOrAdmin && bk.status === 'in_progress' && <button onClick={() => openStockFlow(bk, 'return')} className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Return & Close</button>}
                     </div>
                   </div>
                   {bkItems.length > 0 && (
@@ -1274,7 +1379,7 @@ function BookingsTab({ ctx }) {
       </div>
 
       {showBookingModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={submitBooking} className="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">Schedule Lab Visit & Practical Requisition</h3>
@@ -1313,19 +1418,19 @@ function BookingsTab({ ctx }) {
             </div>
 
             <div className="grid sm:grid-cols-3 gap-3">
-              <div><label className="block text-xs font-semibold text-slate-700 mb-1">Date</label><input type="date" required value={form.booking_date} onChange={(e) => setForm({ ...form, booking_date: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="block text-xs font-semibold text-slate-700 mb-1">Start</label><input type="time" required value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="block text-xs font-semibold text-slate-700 mb-1">End</label><input type="time" required value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="block text-xs font-semibold mb-1">Date</label><input type="date" required value={form.booking_date} onChange={(e) => setForm({ ...form, booking_date: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="block text-xs font-semibold mb-1">Start</label><input type="time" required value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="block text-xs font-semibold mb-1">End</label><input type="time" required value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             </div>
 
             <div className="grid sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2"><label className="block text-xs font-semibold text-slate-700 mb-1">Session Title *</label><input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Form 3 Acid-Base Titration" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="block text-xs font-semibold text-slate-700 mb-1">Students</label><input type="number" min="1" required value={form.student_count} onChange={(e) => setForm({ ...form, student_count: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div className="sm:col-span-2"><label className="block text-xs font-semibold mb-1">Session Title *</label><input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Form 3 Acid-Base Titration" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="block text-xs font-semibold mb-1">Students</label><input type="number" min="1" required value={form.student_count} onChange={(e) => setForm({ ...form, student_count: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             </div>
 
             {form.session_type === 'practical' && (
               <>
-                <div><label className="block text-xs font-semibold text-slate-700 mb-1">Nature of Practical</label><input value={form.experiment_nature} onChange={(e) => setForm({ ...form, experiment_nature: e.target.value })} placeholder="Volumetric analysis / Food tests..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+                <div><label className="block text-xs font-semibold mb-1">Nature of Practical</label><input value={form.experiment_nature} onChange={(e) => setForm({ ...form, experiment_nature: e.target.value })} placeholder="Volumetric analysis / Food tests..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
                 <div className="border-t border-slate-200 pt-3">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-slate-700">Apparatus & Reagents List</span>
@@ -1337,7 +1442,7 @@ function BookingsTab({ ctx }) {
                           if (catalogue.length === 0) return notify('Add items to the Catalogue first before requesting them.', 'error');
                           setReqLines([...reqLines, { item_id: catalogue[0].id, qty_requested: 1 }]);
                         }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" /> Add Item
                       </button>
@@ -1354,7 +1459,7 @@ function BookingsTab({ ctx }) {
                             {catalogue.map((c) => <option key={c.id} value={c.id}>[{c.category.toUpperCase()}] {c.name} ({c.base_unit})</option>)}
                           </select>
                           <input type="number" step="0.01" min="0.01" value={line.qty_requested} onChange={(e) => { const c = [...reqLines]; c[idx].qty_requested = e.target.value; setReqLines(c); }} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
-                          <span className={`text-[11px] font-semibold px-1.5 ${Number(line.qty_requested) > avail ? 'text-rose-600' : 'text-teal-700'}`}>Avail: {avail} {cat?.base_unit}</span>
+                          <span className={`text-[11px] font-semibold px-1.5 ${Number(line.qty_requested) > avail ? 'text-rose-600' : 'text-cyan-700'}`}>Avail: {avail} {cat?.base_unit}</span>
                           <button type="button" onClick={() => setReqLines(reqLines.filter((_, i) => i !== idx))} className="text-rose-500 p-1 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       );
@@ -1366,14 +1471,14 @@ function BookingsTab({ ctx }) {
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowBookingModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer">Cancel</button>
-              <button className="px-4 py-2 text-xs font-semibold bg-teal-700 text-white rounded-xl cursor-pointer">Submit Booking</button>
+              <button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Submit Booking</button>
             </div>
           </form>
         </div>
       )}
 
       {activeBooking && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-slate-900">{modalAction === 'issue' ? 'Distribute Items for Practical' : 'Return Items & Close Session'}</h3>
             <p className="text-xs text-slate-600">{activeBooking.title} ({activeBooking.booking_date})</p>
@@ -1408,13 +1513,13 @@ function BookingsTab({ ctx }) {
             </div>
             {modalAction === 'return' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Summarised Experimental Details</label>
+                <label className="block text-xs font-semibold mb-1">Summarised Experimental Details</label>
                 <textarea rows={3} value={sessionSummary} onChange={(e) => setSessionSummary(e.target.value)} placeholder="Summary of experiment performed, observations & breakages..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
               </div>
             )}
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setActiveBooking(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer">Cancel</button>
-              <button onClick={modalAction === 'issue' ? confirmIssueStock : confirmReturnAndClose} className="px-4 py-2 text-xs font-semibold bg-teal-700 text-white rounded-xl cursor-pointer">
+              <button onClick={modalAction === 'issue' ? confirmIssueStock : confirmReturnAndClose} className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">
                 {modalAction === 'issue' ? 'Confirm Distribution' : 'Close Session & Update Stock'}
               </button>
             </div>
@@ -1520,7 +1625,7 @@ function BreakagesTab({ ctx }) {
                 setForm((f) => ({ ...f, item_id: firstId, batch_id: firstBatch, student_name: '', admission_number: '' }));
                 setShowModal(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Log Breakage
             </button>
@@ -1545,7 +1650,7 @@ function BreakagesTab({ ctx }) {
                     : isOverdue ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
                   }`}>{isOverdue ? 'OVERDUE SURCHARGE' : br.liability_status.replace('_', ' ')}</span>
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 mt-1">{br.student_name} <span className="text-teal-700 font-mono">({br.admission_number})</span></h3>
+                <h3 className="text-sm font-bold text-slate-900 mt-1">{br.student_name} <span className="text-cyan-700 font-mono">({br.admission_number})</span></h3>
                 <p className="text-xs text-slate-600">Broken: <strong>{br.qty_broken} × {itemName}</strong> • Charge: <strong>KES {Number(br.total_cost).toFixed(2)}</strong>{deadline && ` • Deadline: ${deadline}`}{br.bursar_ref && ` • Bursar Ref: ${br.bursar_ref}`}</p>
                 {(br.extension_reason || br.waiver_or_note) && <p className="text-[11px] text-slate-500 mt-0.5">Note: {br.extension_reason || br.waiver_or_note}</p>}
               </div>
@@ -1564,7 +1669,7 @@ function BreakagesTab({ ctx }) {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={logBreakage} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Record Apparatus Breakage</h3>
             <div className="grid grid-cols-2 gap-3">
@@ -1614,14 +1719,14 @@ function BreakagesTab({ ctx }) {
             <div><label className="block text-xs font-semibold mb-1">Note / Waiver Reason</label><input value={form.waiver_or_note} onChange={(e) => setForm({ ...form, waiver_or_note: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
-              <button className="px-4 py-2 text-xs font-semibold bg-teal-700 text-white rounded-xl cursor-pointer">Save & Update Stock</button>
+              <button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Save & Update Stock</button>
             </div>
           </form>
         </div>
       )}
 
       {extendRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={async (e) => { e.preventDefault(); await supabase.from('breakage_records').update({ extended_due_date: extDate, extension_reason: extReason }).eq('id', extendRecord.id); setExtendRecord(null); await refreshAll(); notify('Deadline extended'); }} className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
             <h3 className="text-base font-bold">Extend Surcharge Deadline</h3>
             <input type="date" required value={extDate} onChange={(e) => setExtDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
@@ -1632,7 +1737,7 @@ function BreakagesTab({ ctx }) {
       )}
 
       {clearRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={async (e) => { e.preventDefault(); await supabase.from('breakage_records').update({ liability_status: 'surcharged_cleared', bursar_ref: bursarRef.trim() }).eq('id', clearRecord.id); setClearRecord(null); await refreshAll(); notify('Marked cleared!'); }} className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
             <h3 className="text-base font-bold">Confirm Surcharge Payment</h3>
             <input required value={bursarRef} onChange={(e) => setBursarRef(e.target.value)} placeholder="Bursar Receipt Ref (e.g. BUR-889)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
@@ -1702,7 +1807,7 @@ function ProcurementTab({ ctx }) {
               setForm((f) => ({ ...f, request_type: catalogue.length ? 'top_up' : 'new_item', catalogue_item_id: catalogue[0]?.id || '' }));
               setShowModal(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
           >
             <Plus className="w-4 h-4" /> New Purchase Request
           </button>
@@ -1713,7 +1818,7 @@ function ProcurementTab({ ctx }) {
           <div key={req.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${req.request_type === 'top_up' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>{req.request_type === 'top_up' ? 'Top-Up' : 'New Item'}</span>
+                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${req.request_type === 'top_up' ? 'bg-blue-100 text-blue-800' : 'bg-fuchsia-100 text-fuchsia-800'}`}>{req.request_type === 'top_up' ? 'Top-Up' : 'New Item'}</span>
                 <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{req.status}</span>
               </div>
               <h3 className="text-sm font-bold text-slate-900 mt-1">{req.proposed_name} — {req.quantity_needed} {req.unit_desc}</h3>
@@ -1727,7 +1832,7 @@ function ProcurementTab({ ctx }) {
                 </>
               )}
               {canRequest && req.status === 'approved' && (
-                <button onClick={() => updateStatus(req, 'purchased')} className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><PackageCheck className="w-3.5 h-3.5" /> Received & Stocked</button>
+                <button onClick={() => updateStatus(req, 'purchased')} className="inline-flex items-center gap-1 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><PackageCheck className="w-3.5 h-3.5" /> Received & Stocked</button>
               )}
             </div>
           </div>
@@ -1735,7 +1840,7 @@ function ProcurementTab({ ctx }) {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={submitRequest} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-xl">
             <h3 className="text-base font-bold">Request Top-Up or New Purchase</h3>
             <select value={form.request_type} onChange={(e) => setForm({ ...form, request_type: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
@@ -1760,7 +1865,7 @@ function ProcurementTab({ ctx }) {
               <div><label className="block text-xs font-semibold mb-1">Est. Cost (KES)</label><input type="number" step="0.01" value={form.estimated_cost} onChange={(e) => setForm({ ...form, estimated_cost: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             </div>
             <textarea rows={2} value={form.justification} onChange={(e) => setForm({ ...form, justification: e.target.value })} placeholder="Justification..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-teal-700 text-white rounded-xl cursor-pointer">Submit Request</button></div>
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Submit Request</button></div>
           </form>
         </div>
       )}
@@ -1828,7 +1933,7 @@ function ReportsTab({ ctx }) {
         filename: `${(school?.name || 'Maabara').replace(/\s+/g, '_')}_${reportType}_report`
       });
       setExporting(false);
-    }, 450);
+    }, 600);
   };
 
   return (
@@ -1837,7 +1942,7 @@ function ReportsTab({ ctx }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-900">Generate Filtered School Reports</h2>
           <div className="flex gap-2">
-            <button onClick={handleExportPdf} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><FileDown className="w-4 h-4" /> Download PDF</button>
+            <button onClick={handleExportPdf} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><FileDown className="w-4 h-4" /> Download PDF</button>
             <button onClick={() => downloadCsv({ columns: reportData.columns, rows: reportData.rows, filename: `${reportType}_report` })} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"><FileSpreadsheet className="w-4 h-4" /> Export CSV</button>
           </div>
         </div>
@@ -1862,7 +1967,7 @@ function ReportsTab({ ctx }) {
         </div>
       </div>
 
-      {exporting ? <div className="bg-white rounded-2xl border border-slate-200"><BuretteLoader label={`Titrating ${school?.name || ''} PDF Report...`} /></div> : (
+      {exporting ? <div className="bg-white rounded-2xl border border-slate-200"><EffervescentFlask label={`Preparing ${school?.name || ''} PDF Report...`} size={120} /></div> : (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
             <span className="text-xs font-bold text-slate-700">{school?.name} — {reportData.title}</span>
@@ -1870,7 +1975,7 @@ function ReportsTab({ ctx }) {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead><tr className="bg-slate-100 text-slate-700">{reportData.columns.map((c, i) => <th key={i} className="px-3.5 py-2.5 font-bold border-b border-slate-200 whitespace-nowrap">{c}</th>)}</tr></thead>
+              <thead><tr className="bg-sky-50 text-slate-800">{reportData.columns.map((c, i) => <th key={i} className="px-3.5 py-2.5 font-bold border-b border-slate-200 whitespace-nowrap">{c}</th>)}</tr></thead>
               <tbody>
                 {reportData.rows.length === 0 ? <tr><td colSpan={reportData.columns.length} className="px-4 py-8 text-center text-slate-400">No matching records.</td></tr> : reportData.rows.map((r, i) => (
                   <tr key={i} className="hover:bg-slate-50 border-b border-slate-100">{r.map((cell, j) => <td key={j} className="px-3.5 py-2.5 text-slate-700">{cell}</td>)}</tr>
@@ -1890,7 +1995,7 @@ function ReportsTab({ ctx }) {
 function AdminSettingsTab({ ctx }) {
   const { school, labs, staff, refreshAll, notify } = ctx;
   const [schoolName, setSchoolName] = useState(school?.name || '');
-  const [customDomain, setCustomDomain] = useState(school?.custom_domain || '');
+  const [schoolCode, setSchoolCode] = useState(school?.school_code || '');
   const [motto, setMotto] = useState(school?.motto_or_address || '');
   const [newLabName, setNewLabName] = useState('');
   const [staffForm, setStaffForm] = useState({ full_name: '', email: '', password: '', role: 'teacher' });
@@ -1898,13 +2003,17 @@ function AdminSettingsTab({ ctx }) {
 
   useEffect(() => {
     setSchoolName(school?.name || '');
-    setCustomDomain(school?.custom_domain || '');
+    setSchoolCode(school?.school_code || '');
     setMotto(school?.motto_or_address || '');
   }, [school]);
 
   const updateSchool = async (e) => {
     e.preventDefault();
-    const { error } = await supabase.from('schools').update({ name: schoolName.trim(), custom_domain: customDomain.trim().toLowerCase(), motto_or_address: motto.trim() }).eq('id', school.id);
+    const { error } = await supabase.from('schools').update({
+      name: schoolName.trim(),
+      school_code: schoolCode.trim().toUpperCase(),
+      motto_or_address: motto.trim()
+    }).eq('id', school.id);
     if (error) return notify(error.message, 'error');
     await refreshAll();
     notify('School details updated!');
@@ -1945,18 +2054,18 @@ function AdminSettingsTab({ ctx }) {
   return (
     <div className="grid lg:grid-cols-2 gap-6">
       <form onSubmit={updateSchool} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
-        <div className="flex items-center gap-2 font-bold text-sm"><Building className="w-4 h-4 text-teal-700" /><h2>School Details & Domain</h2></div>
+        <div className="flex items-center gap-2 font-bold text-sm"><Building className="w-4 h-4 text-cyan-700" /><h2>School Details &amp; Tenant Code</h2></div>
         <div><label className="block text-xs font-semibold mb-1">School Name (Shown on Reports)</label><input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-        <div><label className="block text-xs font-semibold mb-1">Custom Domain</label><input required value={customDomain} onChange={(e) => setCustomDomain(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" /></div>
+        <div><label className="block text-xs font-semibold mb-1">School Code (Subscription Payment Ref)</label><input required value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" /></div>
         <div><label className="block text-xs font-semibold mb-1">Motto / Address</label><input value={motto} onChange={(e) => setMotto(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-        <button className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer">Save School Info</button>
+        <button className="rounded-xl bg-cyan-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer">Save School Info</button>
       </form>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
-        <h2 className="text-sm font-bold">Laboratories & Prep Rooms ({labs.length})</h2>
+        <h2 className="text-sm font-bold">Laboratories &amp; Prep Rooms ({labs.length})</h2>
         <form onSubmit={addLab} className="flex gap-2">
           <input value={newLabName} onChange={(e) => setNewLabName(e.target.value)} placeholder="e.g. Senior Chemistry Lab" className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          <button className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><Plus className="w-4 h-4" /> Add</button>
+          <button className="inline-flex items-center gap-1 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><Plus className="w-4 h-4" /> Add</button>
         </form>
         <div className="space-y-2">
           {labs.map((l) => (
@@ -1969,7 +2078,7 @@ function AdminSettingsTab({ ctx }) {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 lg:col-span-2 space-y-4">
-        <div className="flex items-center gap-2 font-bold text-sm"><UserPlus className="w-4 h-4 text-teal-700" /><h2>Create & Manage Staff Logins</h2></div>
+        <div className="flex items-center gap-2 font-bold text-sm"><UserPlus className="w-4 h-4 text-cyan-700" /><h2>Create &amp; Manage Staff Logins</h2></div>
         <form onSubmit={createStaff} className="grid sm:grid-cols-5 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
           <input required value={staffForm.full_name} onChange={(e) => setStaffForm({ ...staffForm, full_name: e.target.value })} placeholder="Full Name" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
           <input type="email" required value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} placeholder="Email" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
@@ -1977,7 +2086,7 @@ function AdminSettingsTab({ ctx }) {
           <select value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })} className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
             <option value="teacher">Teacher</option><option value="main_tech">Main Lab Tech</option><option value="assistant_tech">Asst. Lab Tech</option><option value="admin">School Admin</option>
           </select>
-          <button disabled={creatingStaff} className="rounded-lg bg-teal-700 text-white text-xs font-semibold px-3 py-2 cursor-pointer">{creatingStaff ? 'Creating...' : 'Create Login'}</button>
+          <button disabled={creatingStaff} className="rounded-lg bg-cyan-700 text-white text-xs font-semibold px-3 py-2 cursor-pointer">{creatingStaff ? 'Creating...' : 'Create Login'}</button>
         </form>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {staff.map((st) => (
@@ -2000,7 +2109,6 @@ function AdminSettingsTab({ ctx }) {
 function App() {
   const [loading, setLoading] = useState(true);
   const [school, setSchool] = useState(null);
-  const [availableSchools, setAvailableSchools] = useState([]);
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [labs, setLabs] = useState([]);
@@ -2016,34 +2124,15 @@ function App() {
   const [toast, setToast] = useState(null);
   const [tab, setTab] = useState('dashboard');
 
-  const hostname = window.location.hostname.toLowerCase();
-  const isDevOrPreviewHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.pages.dev');
-
   const notify = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
     setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const resolveDomainSchool = useCallback(async () => {
-    const { data } = await supabase.rpc('get_school_by_domain', { p_domain: hostname });
-    if (data && data.length > 0) { setSchool(data[0]); return data[0]; }
-    if (isDevOrPreviewHost) {
-      const { data: list } = await supabase.rpc('list_schools_public');
-      setAvailableSchools(list || []);
-      if (list && list.length > 0) {
-        const savedId = localStorage.getItem('m2_dev_school_id');
-        const matched = list.find((s) => s.id === savedId) || list[0];
-        setSchool(matched);
-        return matched;
-      }
-    }
-    return null;
-  }, [hostname, isDevOrPreviewHost]);
-
   const loadWorkspaceData = useCallback(async (activeSession) => {
-    if (!activeSession?.user) { setProfile(null); return; }
+    if (!activeSession?.user) { setProfile(null); setSchool(null); return; }
     const { data: prof } = await supabase.from('profiles').select('*').eq('id', activeSession.user.id).maybeSingle();
-    if (!prof) { setProfile(null); return; }
+    if (!prof) { setProfile(null); setSchool(null); return; }
     setProfile(prof);
 
     const [schRes, lRes, sRes, cRes, baRes, bkRes, rqRes, tpRes, prRes, lvRes, brRes] = await Promise.all([
@@ -2078,7 +2167,6 @@ function App() {
   useEffect(() => {
     let mounted = true;
     (async () => {
-      await resolveDomainSchool();
       const { data: { session: cur } } = await supabase.auth.getSession();
       if (!mounted) return;
       setSession(cur);
@@ -2088,27 +2176,75 @@ function App() {
     const { data: sub } = supabase.auth.onAuthStateChange(async (_e, s) => {
       setSession(s);
       if (s) await loadWorkspaceData(s);
-      else { setProfile(null); await resolveDomainSchool(); }
+      else { setProfile(null); setSchool(null); }
     });
     return () => { mounted = false; sub?.subscription?.unsubscribe(); };
-  }, [resolveDomainSchool, loadWorkspaceData]);
+  }, [loadWorkspaceData]);
 
   const signOut = async () => { await supabase.auth.signOut(); notify('Signed out'); };
 
   const ctx = {
-    hostname, isDevOrPreviewHost, school, setSchool, availableSchools, session, profile,
-    labs, staff, catalogue, batches, bookings, requisitionItems, templates, procurement,
-    techLeave, breakages, refreshAll, signOut, notify
+    school, session, profile, labs, staff, catalogue, batches, bookings,
+    requisitionItems, templates, procurement, techLeave, breakages,
+    refreshAll, signOut, notify
   };
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50"><BuretteLoader label="Loading M² | Maabara Manager..." /></div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950">
+        <EffervescentFlask label="Loading M² | Maabara Manager..." darkBg={true} size={135} />
+      </div>
+    );
   }
 
-  if (!session || !profile) {
+  if (!session) {
     return <AuthScreen ctx={ctx} />;
   }
 
+  if (!profile) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-900">Finish Linking Your School</h2>
+          <p className="text-xs text-slate-600">
+            Signed in as <strong>{session.user.email}</strong>, but no school workspace is linked yet. Complete setup below:
+          </p>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const { error } = await supabase.rpc('onboard_school', {
+                p_school_name: fd.get('school_name'),
+                p_school_code: fd.get('school_code') || '',
+                p_motto: fd.get('motto') || '',
+                p_labs: String(fd.get('labs') || 'Chemistry Lab, Biology Lab, Physics Lab').split(','),
+                p_admin_name: fd.get('admin_name'),
+                p_admin_email: session.user.email
+              });
+              if (error) return notify(error.message, 'error');
+              await refreshAll();
+              notify('School linked! Welcome.');
+            }}
+            className="space-y-3"
+          >
+            <input name="school_name" required placeholder="School Name (e.g. Natewa High School)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input name="school_code" placeholder="School Code (optional, e.g. NHS)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" />
+            <input name="motto" placeholder="Motto / Address (Optional)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input name="labs" defaultValue="Chemistry Lab, Biology Lab, Physics Lab" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input name="admin_name" required placeholder="Your Full Name" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <button className="w-full rounded-xl bg-cyan-700 py-2.5 text-xs font-semibold text-white hover:bg-cyan-800 cursor-pointer">
+              Complete School Setup
+            </button>
+          </form>
+          <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-600 cursor-pointer">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Subscription Expiry & Lockout Check
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const expDate = school?.subscription_ends_at ? new Date(school.subscription_ends_at) : null;
   const daysPastExpiry = expDate ? Math.floor((today - expDate) / 86400000) : 0;
@@ -2118,7 +2254,7 @@ function App() {
 
   if (isLocked) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-rose-200 p-6 text-center space-y-4">
           <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-lg">M²</div>
           <h1 className="text-lg font-extrabold text-slate-900">Subscription Expired</h1>
@@ -2128,8 +2264,8 @@ function App() {
           </p>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1">
             <p className="font-bold text-slate-800">Renewal Instructions:</p>
-            <p className="text-slate-600">• Account Ref: <strong className="font-mono">{school?.custom_domain}</strong></p>
-            <p className="text-slate-600">• Contact administrator / system provider after M-Pesa or bank payment to unlock instantly.</p>
+            <p className="text-slate-600">• School Payment Ref: <strong className="font-mono text-cyan-800">{school?.school_code}</strong></p>
+            <p className="text-slate-600">• Contact system provider after M-Pesa or bank transfer to unlock immediately.</p>
           </div>
           <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Sign Out</button>
         </div>
@@ -2149,22 +2285,28 @@ function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-2.5">
+      <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-cyan-900/50 px-4 py-2.5 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <AtomLogo animate={false} size={32} />
+            <AtomLogo animate={false} size={32} darkBg={true} />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">M² | Maabara Manager</span>
-                <span className="hidden sm:inline-block text-[10px] font-bold uppercase bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full">{profile.role.replace('_', ' ')}</span>
+                <span className="text-sm sm:text-base font-extrabold text-white tracking-tight">
+                  M² <span className="text-cyan-400">|</span> Maabara Manager
+                </span>
+                <span className="hidden sm:inline-block text-[10px] font-bold uppercase bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 px-2 py-0.5 rounded-full">
+                  {profile.role.replace('_', ' ')}
+                </span>
               </div>
-              <p className="text-[11px] text-slate-500 truncate">{school?.name}</p>
+              <p className="text-[11px] text-slate-300 truncate">
+                {school?.name} {school?.school_code && <span className="font-mono text-cyan-300">({school.school_code})</span>}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <InstallPwaButton />
-            <span className="hidden md:inline text-xs font-semibold text-slate-700 mr-1">{profile.full_name}</span>
-            <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+            <InstallPwaButton darkBg={true} />
+            <span className="hidden md:inline text-xs font-semibold text-slate-200 mr-1">{profile.full_name}</span>
+            <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer">
               <LogOut className="w-3.5 h-3.5" /><span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
@@ -2188,7 +2330,7 @@ function App() {
                 key={item.id}
                 onClick={() => setTab(item.id)}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                  tab === item.id ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                  tab === item.id ? 'bg-slate-900 text-cyan-300 shadow-sm' : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />{item.label}
@@ -2209,7 +2351,7 @@ function App() {
       </main>
 
       {toast && (
-        <div className={`fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg text-white ${toast.type === 'error' ? 'bg-rose-600' : 'bg-teal-700'}`}>
+        <div className={`fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg text-white ${toast.type === 'error' ? 'bg-rose-600' : 'bg-cyan-700'}`}>
           {toast.message}
         </div>
       )}
