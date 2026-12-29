@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { jsPDF } from 'jspdf';
@@ -226,21 +226,15 @@ function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
           </clipPath>
         </defs>
 
-        {/* Wet Liquid Puddle & Reflection at the Base */}
         <ellipse cx="80" cy="164" rx="64" ry="8.5" fill="url(#puddleGrad)" className="animate-puddle" />
         <ellipse cx="80" cy="163" rx="46" ry="3.5" fill="#67e8f9" opacity="0.28" />
-
-        {/* Subtle Glowing Reaction Aura */}
         <circle cx="80" cy="116" r="54" fill={darkBg ? '#06b6d4' : '#38bdf8'} opacity={darkBg ? '0.12' : '0.15'} />
 
-        {/* Colored Reagents & Intense Effervescence Inside Flask */}
         <g clipPath="url(#flaskInterior)">
           <rect x="20" y="88" width="120" height="78" fill="url(#reagentGrad)" className="animate-reagent-glow" />
-          {/* Curved Meniscus Surface Wave */}
           <path d="M22 89 Q55 83 80 89 T138 87 L138 166 L22 166 Z" fill="#10b981" opacity="0.35" className="animate-meniscus" />
           <path d="M20 128 Q55 118 85 128 T142 124 L142 166 L20 166 Z" fill="#0891b2" opacity="0.45" />
 
-          {/* Staggered Effervescence Fizz Bubbles */}
           <circle cx="48" cy="154" r="3.5" fill="#a5f3fc" className="animate-bubble-1" />
           <circle cx="64" cy="150" r="4.5" fill="#f5d0fe" className="animate-bubble-2" />
           <circle cx="80" cy="156" r="3.8" fill="#ffffff" opacity="0.9" className="animate-bubble-3" />
@@ -251,7 +245,6 @@ function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
           <circle cx="78" cy="112" r="3.4" fill="#67e8f9" className="animate-bubble-4" />
         </g>
 
-        {/* Dripping Foam Rivulets Hugging the Outer Slanted Glass Walls */}
         <path
           d="M59 47 L63 49 L63 72 L25 154"
           stroke="#e879f9"
@@ -271,11 +264,9 @@ function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
           className="animate-rivulet-right"
         />
 
-        {/* Sliding Foam Droplets Following Exact Glass Wall Slope */}
         <circle cx="59" cy="47" r="4" fill="#f0abfc" className="animate-bead-left" />
         <circle cx="101" cy="47" r="4" fill="#22d3ee" className="animate-bead-right" />
 
-        {/* Frothy Colored Effervescence Cresting & Overflowing at Mouth */}
         <g className="animate-foam-1">
           <circle cx="65" cy="42" r="9.5" fill="url(#foamGrad)" />
           <circle cx="80" cy="36" r="12.5" fill="#f0abfc" />
@@ -290,7 +281,6 @@ function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
           <circle cx="71" cy="27" r="2.8" fill="#f5d0fe" opacity="0.8" />
         </g>
 
-        {/* Conical Flask Glass Outline & Flared Rim */}
         <path
           d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z"
           stroke={glassStroke}
@@ -300,11 +290,7 @@ function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
           fillOpacity="0.16"
         />
         <rect x="57" y="42" width="46" height="6" rx="3" stroke={glassStroke} strokeWidth="2.8" fill={darkBg ? '#0f172a' : '#ffffff'} />
-
-        {/* Subtle Glass Specular Highlight */}
         <line x1="68" y1="82" x2="40" y2="144" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.35" />
-
-        {/* Graduation Marks */}
         <line x1="88" y1="104" x2="102" y2="104" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
         <line x1="93" y1="122" x2="110" y2="122" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
         <line x1="98" y1="140" x2="118" y2="140" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
@@ -320,9 +306,7 @@ function ClickDraftFooter({ darkBg = false }) {
   return (
     <footer
       className={`w-full py-3 px-4 border-t text-[11px] ${
-        darkBg
-          ? 'bg-slate-950 border-slate-800/80 text-slate-400'
-          : 'bg-white border-slate-200 text-slate-500'
+        darkBg ? 'bg-slate-950 border-slate-800/80 text-slate-400' : 'bg-white border-slate-200 text-slate-500'
       }`}
     >
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left">
@@ -382,29 +366,51 @@ function InstallPwaButton({ darkBg = false }) {
 }
 
 // ============================================================================
-// 4. FULL-SCREEN SCIENTIFIC LANDING & STREAMLINED AUTH SCREEN
+// 4. FULL-SCREEN SCIENTIFIC LANDING & ANTI-CACHE AUTH SCREEN (WITH OWNER PORTAL)
 // ============================================================================
 function AuthScreen({ ctx }) {
-  const { refreshAll, notify } = ctx;
-  const [mode, setMode] = useState('login');
+  const { isOnboardingRef, refreshAll, notify } = ctx;
+  const [mode, setMode] = useState('login'); // 'login' | 'onboard' | 'owner'
+  const [ownerSetupMode, setOwnerSetupMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Login State
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  // Register School State
   const [schoolName, setSchoolName] = useState('');
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
+
+  // Owner Portal State
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerPass, setOwnerPass] = useState('');
+
+  const switchMode = (newMode) => {
+    setMode(newMode);
+    setError('');
+    setEmail('');
+    setPassword('');
+    setOwnerEmail('');
+    setOwnerPass('');
+    setAdminPass('');
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      const { error: signErr } = await supabase.auth.signInWithPassword({ email, password });
+      const { error: signErr } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      });
       if (signErr) throw signErr;
+      setEmail('');
+      setPassword('');
       await refreshAll();
       notify('Signed in!');
     } catch (err) {
@@ -418,20 +424,71 @@ function AuthScreen({ ctx }) {
     e.preventDefault();
     setBusy(true);
     setError('');
+    isOnboardingRef.current = true;
     try {
-      const { data: authData, error: signUpErr } = await supabase.auth.signUp({ email: adminEmail, password: adminPass });
+      const cleanEmail = adminEmail.trim();
+      const { data: authData, error: signUpErr } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: adminPass
+      });
       if (signUpErr) throw signUpErr;
       if (!authData.session) {
         throw new Error('Turn OFF "Confirm email" in Supabase Authentication -> Sign In / Providers.');
       }
+
       const { error: rpcErr } = await supabase.rpc('onboard_school', {
-        p_school_name: schoolName,
-        p_admin_name: adminName,
-        p_admin_email: adminEmail
+        p_school_name: schoolName.trim(),
+        p_admin_name: adminName.trim(),
+        p_admin_email: cleanEmail
       });
       if (rpcErr) throw rpcErr;
+
+      setSchoolName('');
+      setAdminName('');
+      setAdminEmail('');
+      setAdminPass('');
+      isOnboardingRef.current = false;
       await refreshAll();
-      notify('School registration submitted for owner approval!');
+      notify('School registration submitted!');
+    } catch (err) {
+      isOnboardingRef.current = false;
+      setError(err.message);
+    } finally {
+      isOnboardingRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const handleOwnerAuth = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const cleanOwner = ownerEmail.trim().toLowerCase();
+      if (!OWNER_EMAILS.includes(cleanOwner)) {
+        throw new Error('This email is not authorized for Owner Portal access.');
+      }
+      if (ownerSetupMode) {
+        const { data, error: signUpErr } = await supabase.auth.signUp({
+          email: cleanOwner,
+          password: ownerPass
+        });
+        if (signUpErr) throw signUpErr;
+        if (!data.session) {
+          throw new Error('Turn OFF "Confirm email" in Supabase Authentication -> Sign In / Providers.');
+        }
+        notify('Owner password configured! Entering Owner Console.');
+      } else {
+        const { error: signErr } = await supabase.auth.signInWithPassword({
+          email: cleanOwner,
+          password: ownerPass
+        });
+        if (signErr) throw signErr;
+        notify('Welcome to Click & Draft Owner Console!');
+      }
+      setOwnerEmail('');
+      setOwnerPass('');
+      await refreshAll();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -512,35 +569,50 @@ function AuthScreen({ ctx }) {
         {/* Right Spacious Auth Panel */}
         <div className="lg:col-span-5 bg-slate-50 flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
-            <div className="mb-6">
+            <div className="mb-5">
               <h3 className="text-xl font-extrabold text-slate-900">
-                {mode === 'login' ? 'Sign In to Your School Lab' : 'Register Your School'}
+                {mode === 'login'
+                  ? 'Sign In to Your School Lab'
+                  : mode === 'onboard'
+                  ? 'Register Your School'
+                  : 'Click & Draft Owner Portal'}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
                 {mode === 'login'
-                  ? 'Enter your credentials to open your school’s isolated workspace.'
-                  : 'Your school receives a unique Registration No. and enters owner review before activation.'}
+                  ? 'Credentials are never cached on shared laboratory devices.'
+                  : mode === 'onboard'
+                  ? 'Generates a unique School Reg No. for owner review before activation.'
+                  : 'Approve schools, assign trials / pro bono periods, and manage subscriptions.'}
               </p>
             </div>
 
-            <div className="flex rounded-xl bg-slate-100 p-1 mb-5">
+            <div className="flex rounded-xl bg-slate-100 p-1 mb-5 gap-1">
               <button
                 type="button"
-                onClick={() => { setMode('login'); setError(''); }}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                onClick={() => switchMode('login')}
+                className={`flex-1 flex items-center justify-center gap-1 py-2 text-[11px] font-semibold rounded-lg transition cursor-pointer ${
                   mode === 'login' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <KeyRound className="w-3.5 h-3.5" /> Staff Sign In
+                <KeyRound className="w-3.5 h-3.5" /> Staff Login
               </button>
               <button
                 type="button"
-                onClick={() => { setMode('onboard'); setError(''); }}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                onClick={() => switchMode('onboard')}
+                className={`flex-1 flex items-center justify-center gap-1 py-2 text-[11px] font-semibold rounded-lg transition cursor-pointer ${
                   mode === 'onboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Building2 className="w-3.5 h-3.5" /> Register School
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('owner')}
+                className={`flex-1 flex items-center justify-center gap-1 py-2 text-[11px] font-semibold rounded-lg transition cursor-pointer ${
+                  mode === 'owner' ? 'bg-cyan-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5" /> Owner
               </button>
             </div>
 
@@ -548,44 +620,112 @@ function AuthScreen({ ctx }) {
               <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">{error}</div>
             )}
 
-            {mode === 'login' ? (
-              <form onSubmit={handleLogin} className="space-y-4">
+            {mode === 'login' && (
+              <form onSubmit={handleLogin} autoComplete="off" className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tech@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none" />
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Staff Email</label>
+                  <input
+                    type="email"
+                    name="m2_staff_email"
+                    autoComplete="off"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="tech@school.ac.ke"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                  <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none" />
+                  <input
+                    type="password"
+                    name="m2_staff_pass"
+                    autoComplete="new-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
+                  />
                 </div>
                 <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer shadow-md">
                   {busy ? 'Authenticating...' : 'Enter Laboratory Workspace'}
                 </button>
               </form>
-            ) : (
-              <form onSubmit={handleOnboard} className="space-y-3.5">
+            )}
+
+            {mode === 'onboard' && (
+              <form onSubmit={handleOnboard} autoComplete="off" className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
-                  <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+                  <input name="m2_reg_school" autoComplete="off" required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Admin / HOD Full Name *</label>
-                  <input required value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="e.g. Ian Luyali" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+                  <input name="m2_reg_name" autoComplete="off" required value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Full Name" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Admin Email *</label>
-                  <input type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+                  <input type="email" name="m2_reg_email" autoComplete="off" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Password *</label>
-                  <input type="password" required minLength={6} value={adminPass} onChange={(e) => setAdminPass(e.target.value)} placeholder="Min 6 characters" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Create Password *</label>
+                  <input type="password" name="m2_reg_pass" autoComplete="new-password" required minLength={6} value={adminPass} onChange={(e) => setAdminPass(e.target.value)} placeholder="Min 6 characters" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Your unique School Reg No., School Code, and initial labs are auto-generated. You can customize labs &amp; school details inside once approved.
+                  Unique School Reg No., School Code, and initial labs are auto-generated. You can edit labs &amp; details inside once approved.
                 </p>
                 <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer shadow-md">
                   {busy ? 'Submitting Registration...' : 'Submit School Registration'}
                 </button>
+              </form>
+            )}
+
+            {mode === 'owner' && (
+              <form onSubmit={handleOwnerAuth} autoComplete="off" className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Authorized Owner Email</label>
+                  <input
+                    type="email"
+                    name="m2_owner_email"
+                    autoComplete="off"
+                    required
+                    value={ownerEmail}
+                    onChange={(e) => setOwnerEmail(e.target.value)}
+                    placeholder="luyashliz@gmail.com"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {ownerSetupMode ? 'Create Owner Password (First Time)' : 'Owner Password'}
+                  </label>
+                  <input
+                    type="password"
+                    name="m2_owner_pass"
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    value={ownerPass}
+                    onChange={(e) => setOwnerPass(e.target.value)}
+                    placeholder="Min 6 characters"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
+                  />
+                </div>
+                <button disabled={busy} className="w-full rounded-xl bg-cyan-700 py-3 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60 transition cursor-pointer shadow-md">
+                  {busy ? 'Please wait...' : ownerSetupMode ? 'Set Owner Password & Enter' : 'Open Owner Console'}
+                </button>
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => { setOwnerSetupMode(!ownerSetupMode); setError(''); }}
+                    className="text-xs font-semibold text-cyan-700 hover:underline cursor-pointer"
+                  >
+                    {ownerSetupMode
+                      ? 'Already set an Owner password? Sign In instead'
+                      : 'First time logging in as Owner? Set your Owner password'}
+                  </button>
+                </div>
               </form>
             )}
           </div>
@@ -718,7 +858,7 @@ function OwnerPortalTab({ ctx }) {
       ) : (
         <div className="space-y-3">
           {filtered.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No schools found.</div>
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No schools registered yet.</div>
           ) : filtered.map((s) => (
             <div key={s.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -1932,7 +2072,7 @@ function BreakagesTab({ ctx }) {
 
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form onSubmit={logBreakage} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+          <form onSubmit={logBreakage} autoComplete="off" className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Record Apparatus Breakage</h3>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="block text-xs font-semibold mb-1">Student Name *</label><input required value={form.student_name} onChange={(e) => setForm({ ...form, student_name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
@@ -2312,7 +2452,7 @@ function AdminSettingsTab({ ctx }) {
 
   return (
     <div className="grid lg:grid-cols-2 gap-6">
-      <form onSubmit={updateSchool} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
+      <form onSubmit={updateSchool} autoComplete="off" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
         <div className="flex items-center gap-2 font-bold text-sm"><Building className="w-4 h-4 text-cyan-700" /><h2>School Details &amp; Registration Info</h2></div>
         <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
           <div><span className="text-slate-500 block">Reg Number</span><strong className="font-mono text-slate-900">{school?.reg_number}</strong></div>
@@ -2325,7 +2465,7 @@ function AdminSettingsTab({ ctx }) {
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
         <h2 className="text-sm font-bold">Laboratories &amp; Prep Rooms ({labs.length})</h2>
-        <form onSubmit={addLab} className="flex gap-2">
+        <form onSubmit={addLab} autoComplete="off" className="flex gap-2">
           <input value={newLabName} onChange={(e) => setNewLabName(e.target.value)} placeholder="e.g. Senior Chemistry Lab" className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           <button className="inline-flex items-center gap-1 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><Plus className="w-4 h-4" /> Add</button>
         </form>
@@ -2341,10 +2481,10 @@ function AdminSettingsTab({ ctx }) {
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 lg:col-span-2 space-y-4">
         <div className="flex items-center gap-2 font-bold text-sm"><UserPlus className="w-4 h-4 text-cyan-700" /><h2>Create &amp; Manage Staff Logins</h2></div>
-        <form onSubmit={createStaff} className="grid sm:grid-cols-5 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <input required value={staffForm.full_name} onChange={(e) => setStaffForm({ ...staffForm, full_name: e.target.value })} placeholder="Full Name" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
-          <input type="email" required value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} placeholder="Email" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
-          <input type="password" required minLength={6} value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} placeholder="Temp Password" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+        <form onSubmit={createStaff} autoComplete="off" className="grid sm:grid-cols-5 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <input autoComplete="off" name="m2_staff_new_name" required value={staffForm.full_name} onChange={(e) => setStaffForm({ ...staffForm, full_name: e.target.value })} placeholder="Full Name" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          <input type="email" autoComplete="off" name="m2_staff_new_email" required value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} placeholder="Email" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
+          <input type="password" autoComplete="new-password" name="m2_staff_new_pass" required minLength={6} value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} placeholder="Temp Password" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
           <select value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })} className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
             <option value="teacher">Teacher</option><option value="main_tech">Main Lab Tech</option><option value="assistant_tech">Asst. Lab Tech</option><option value="admin">School Admin</option>
           </select>
@@ -2386,6 +2526,8 @@ function MainApp() {
   const [toast, setToast] = useState(null);
   const [tab, setTab] = useState('dashboard');
 
+  const isOnboardingRef = useRef(false);
+
   // Streamlined Finish Linking Form State
   const [linkSchoolName, setLinkSchoolName] = useState('');
   const [linkAdminName, setLinkAdminName] = useState('');
@@ -2404,7 +2546,19 @@ function MainApp() {
 
   const loadWorkspaceData = useCallback(async (activeSession) => {
     if (!activeSession?.user) { setProfile(null); setSchool(null); return; }
-    const { data: prof } = await supabase.from('profiles').select('*').eq('id', activeSession.user.id).maybeSingle();
+    const { data: prof, error: profErr } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', activeSession.user.id)
+      .maybeSingle();
+
+    if (profErr) {
+      notify(profErr.message, 'error');
+      setProfile(null);
+      setSchool(null);
+      return;
+    }
+
     if (!prof || !prof.school_id) {
       setProfile(prof || null);
       setSchool(null);
@@ -2426,12 +2580,13 @@ function MainApp() {
       supabase.from('breakage_records').select('*').order('created_at', { ascending: false })
     ]);
 
-    if (schRes.data) setSchool(schRes.data);
+    if (schRes.error) notify(schRes.error.message, 'error');
+    setSchool(schRes.data || null);
     setLabs(lRes.data || []); setStaff(sRes.data || []); setCatalogue(cRes.data || []);
     setBatches(baRes.data || []); setBookings(bkRes.data || []); setRequisitionItems(rqRes.data || []);
     setTemplates(tpRes.data || []); setProcurement(prRes.data || []); setTechLeave(lvRes.data || []);
     setBreakages(brRes.data || []);
-  }, []);
+  }, [notify]);
 
   const refreshAll = useCallback(async () => {
     const { data: { session: active } } = await supabase.auth.getSession();
@@ -2451,6 +2606,7 @@ function MainApp() {
       setLoading(false);
     })();
     const { data: sub } = supabase.auth.onAuthStateChange(async (_e, s) => {
+      if (isOnboardingRef.current) return;
       setSession(s);
       if (s) await loadWorkspaceData(s);
       else { setProfile(null); setSchool(null); }
@@ -2458,10 +2614,27 @@ function MainApp() {
     return () => { mounted = false; sub?.subscription?.unsubscribe(); };
   }, [loadWorkspaceData]);
 
-  const signOut = async () => { await supabase.auth.signOut(); notify('Signed out'); };
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    try {
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith('sb-') || k.startsWith('m2_')) localStorage.removeItem(k);
+      });
+      sessionStorage.clear();
+    } catch {
+      // Ignore storage clear errors
+    }
+    setProfile(null);
+    setSchool(null);
+    setSession(null);
+    setLinkSchoolName('');
+    setLinkAdminName('');
+    setTab('dashboard');
+    notify('Signed out safely');
+  };
 
   const ctx = {
-    school, session, profile, labs, staff, catalogue, batches, bookings,
+    isOnboardingRef, school, session, profile, labs, staff, catalogue, batches, bookings,
     requisitionItems, templates, procurement, techLeave, breakages,
     refreshAll, signOut, notify
   };
@@ -2479,8 +2652,7 @@ function MainApp() {
     );
   } else if (!session) {
     screenContent = <AuthScreen ctx={ctx} />;
-  } else if (!profile && isSuperAdmin) {
-    // Owner logged in directly without needing to belong to a school
+  } else if (isSuperAdmin && (!profile || !school)) {
     screenContent = (
       <div className="min-h-screen bg-slate-50 flex flex-col">
         <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-cyan-900/50 px-4 py-2.5">
@@ -2504,7 +2676,6 @@ function MainApp() {
       </div>
     );
   } else if (!profile || !school) {
-    // Streamlined 2-field recovery if user signed up before school row was linked
     screenContent = (
       <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
         <div className="flex-1 flex items-center justify-center p-4">
@@ -2517,17 +2688,20 @@ function MainApp() {
               <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">{linkError}</div>
             )}
             <form
+              autoComplete="off"
               onSubmit={async (e) => {
                 e.preventDefault();
                 setLinkBusy(true);
                 setLinkError('');
                 try {
                   const { error } = await supabase.rpc('onboard_school', {
-                    p_school_name: linkSchoolName,
-                    p_admin_name: linkAdminName,
+                    p_school_name: linkSchoolName.trim(),
+                    p_admin_name: linkAdminName.trim(),
                     p_admin_email: session.user.email
                   });
                   if (error) throw error;
+                  setLinkSchoolName('');
+                  setLinkAdminName('');
                   await refreshAll();
                   notify('School registration submitted!');
                 } catch (err) {
@@ -2541,11 +2715,11 @@ function MainApp() {
             >
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
-                <input required value={linkSchoolName} onChange={(e) => setLinkSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+                <input autoComplete="off" name="m2_link_school" required value={linkSchoolName} onChange={(e) => setLinkSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Your Full Name *</label>
-                <input required value={linkAdminName} onChange={(e) => setLinkAdminName(e.target.value)} placeholder="e.g. Ian Luyali" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+                <input autoComplete="off" name="m2_link_name" required value={linkAdminName} onChange={(e) => setLinkAdminName(e.target.value)} placeholder="Full Name" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
               </div>
               <button disabled={linkBusy} className="w-full rounded-xl bg-cyan-700 py-2.5 text-xs font-semibold text-white hover:bg-cyan-800 disabled:opacity-60 cursor-pointer">
                 {linkBusy ? 'Submitting...' : 'Complete School Setup'}
@@ -2560,7 +2734,6 @@ function MainApp() {
       </div>
     );
   } else if (school.approval_status !== 'approved' && !isSuperAdmin) {
-    // Pending Owner Approval or Rejected Gate
     const isRejected = school.approval_status === 'rejected';
     screenContent = (
       <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
@@ -2592,7 +2765,6 @@ function MainApp() {
       </div>
     );
   } else {
-    // Subscription Expiry & Lockout Check
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const expDate = school?.subscription_ends_at ? new Date(school.subscription_ends_at) : null;
     const daysPastExpiry = expDate ? Math.floor((today - expDate) / 86400000) : 0;
