@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { jsPDF } from 'jspdf';
@@ -36,7 +36,40 @@ const createStaffAuthClient = () =>
   });
 
 // ============================================================================
-// 2. HELPERS: PDF RECEIPTS, FILTERED REPORTS, CSV & EXPIRY TIERS
+// 2. ERROR BOUNDARY (Prevents Blank Screen on Unexpected Runtime Errors)
+// ============================================================================
+class AppErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unexpected rendering error' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl p-6 shadow-xl text-center space-y-3">
+            <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-lg">M²</div>
+            <h2 className="text-base font-extrabold text-slate-900">Something went wrong loading this view</h2>
+            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-2.5">{this.state.message}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+            >
+              Reload Application
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// ============================================================================
+// 3. HELPERS: PDF RECEIPTS, FILTERED REPORTS, CSV & EXPIRY TIERS
 // ============================================================================
 function getExpiryTier(expiryDate) {
   if (!expiryDate) return null;
@@ -51,7 +84,7 @@ function getExpiryTier(expiryDate) {
 }
 
 function toMinutes(timeStr) {
-  const [h, m] = timeStr.split(':').map(Number);
+  const [h, m] = String(timeStr || '00:00').split(':').map(Number);
   return h * 60 + m;
 }
 
@@ -103,7 +136,7 @@ function downloadSurchargeSlipPdf({ school, record, itemName }) {
       ['Apparatus Broken', itemName],
       ['Quantity Broken', String(record.qty_broken)],
       ['Unit Cost (KES)', Number(record.unit_cost).toFixed(2)],
-      ['Total Surcharge (KES)', record.liability_status.startsWith('surcharged') ? Number(record.total_cost).toFixed(2) : '0.00'],
+      ['Total Surcharge (KES)', String(record.liability_status || '').startsWith('surcharged') ? Number(record.total_cost).toFixed(2) : '0.00'],
       ['Status', statusLabel],
       ['Payment Deadline', dueDate],
       ['Bursar Receipt Ref', record.bursar_ref || 'Pending Bursar Clearance'],
@@ -172,7 +205,7 @@ function downloadCsv({ columns, rows, filename }) {
 }
 
 // ============================================================================
-// 3. BRANDING: ATOM LOGO, DRIPPING EFFERVESCENT FLASK & SUBTLE FOOTER
+// 4. BRANDING: ATOM LOGO, DRIPPING EFFERVESCENT FLASK & SUBTLE FOOTER
 // ============================================================================
 function AtomLogo({ animate = true, size = 34, darkBg = false }) {
   const stroke1 = darkBg ? '#22d3ee' : '#0891b2';
@@ -366,7 +399,7 @@ function InstallPwaButton({ darkBg = false }) {
 }
 
 // ============================================================================
-// 4. FULL-SCREEN SCIENTIFIC LANDING & ANTI-CACHE AUTH SCREEN (WITH OWNER PORTAL)
+// 5. FULL-SCREEN SCIENTIFIC LANDING & ANTI-CACHE AUTH SCREEN (WITH OWNER PORTAL)
 // ============================================================================
 function AuthScreen({ ctx }) {
   const { isOnboardingRef, setSession, setProfile, setSchool, setTab, refreshAll, notify } = ctx;
@@ -375,17 +408,14 @@ function AuthScreen({ ctx }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Login State
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Register School State
   const [schoolName, setSchoolName] = useState('');
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
 
-  // Owner Portal State
   const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerPass, setOwnerPass] = useState('');
 
@@ -446,7 +476,6 @@ function AuthScreen({ ctx }) {
         throw rpcErr;
       }
 
-      // Immediately populate session, profile, and pending school state directly from RPC response
       if (regData && regData.school_id) {
         setSession(authData.session);
         setProfile({
@@ -529,7 +558,6 @@ function AuthScreen({ ctx }) {
   return (
     <div className="min-h-screen flex flex-col bg-slate-950">
       <div className="flex-1 grid lg:grid-cols-12">
-        {/* Left Hero Showcase */}
         <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-950 text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-between">
           <div
             className="absolute inset-0 opacity-15 pointer-events-none"
@@ -596,7 +624,6 @@ function AuthScreen({ ctx }) {
           </div>
         </div>
 
-        {/* Right Spacious Auth Panel */}
         <div className="lg:col-span-5 bg-slate-50 flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
             <div className="mb-5">
@@ -767,12 +794,13 @@ function AuthScreen({ ctx }) {
 }
 
 // ============================================================================
-// 5. OWNER / SUPER ADMIN CONSOLE (APPROVALS, TRIALS, PRO BONO & SUBSCRIPTIONS)
+// 6. OWNER / SUPER ADMIN CONSOLE (DIRECT TABLE QUERIES + PERSISTENT ERRORS)
 // ============================================================================
 function OwnerPortalTab({ ctx }) {
   const { notify } = ctx;
   const [schoolsList, setSchoolsList] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
@@ -785,10 +813,38 @@ function OwnerPortalTab({ ctx }) {
 
   const loadSchools = useCallback(async () => {
     setLoadingList(true);
-    const { data, error } = await supabase.rpc('owner_list_schools');
-    if (error) notify(error.message, 'error');
-    else setSchoolsList(data || []);
-    setLoadingList(false);
+    setFetchError('');
+    try {
+      const [schRes, profRes] = await Promise.all([
+        supabase.from('schools').select('*').order('created_at', { ascending: false }),
+        supabase.from('profiles').select('school_id, full_name, email, role').eq('role', 'admin')
+      ]);
+
+      if (schRes.error) throw schRes.error;
+
+      const admins = profRes.data || [];
+      const merged = (schRes.data || []).map((s) => {
+        const adm = admins.find((a) => a.school_id === s.id);
+        return {
+          ...s,
+          admin_name: adm?.full_name || '-',
+          admin_email: adm?.email || '-'
+        };
+      });
+
+      merged.sort((a, b) => {
+        if (a.approval_status === 'pending_approval' && b.approval_status !== 'pending_approval') return -1;
+        if (b.approval_status === 'pending_approval' && a.approval_status !== 'pending_approval') return 1;
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+
+      setSchoolsList(merged);
+    } catch (err) {
+      setFetchError(err.message);
+      notify(err.message, 'error');
+    } finally {
+      setLoadingList(false);
+    }
   }, [notify]);
 
   useEffect(() => {
@@ -806,12 +862,12 @@ function OwnerPortalTab({ ctx }) {
     const q = search.trim().toLowerCase();
     return schoolsList
       .filter((s) => filterStatus === 'all' || s.approval_status === filterStatus || s.subscription_plan === filterStatus)
-      .filter((s) => !q || s.name.toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q) || (s.admin_email || '').toLowerCase().includes(q));
+      .filter((s) => !q || (s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q) || (s.admin_email || '').toLowerCase().includes(q));
   }, [schoolsList, search, filterStatus]);
 
   const openManage = (s) => {
     setEditingSchool(s);
-    setApprovalStatus(s.approval_status === 'pending_approval' ? 'approved' : s.approval_status);
+    setApprovalStatus(s.approval_status === 'pending_approval' ? 'approved' : (s.approval_status || 'approved'));
     setPlan(s.subscription_plan || 'trial');
     setEndsAt(s.subscription_ends_at || addDaysToDateStr(null, 14));
     setLocked(Boolean(s.is_manually_locked));
@@ -820,13 +876,16 @@ function OwnerPortalTab({ ctx }) {
   const saveSchoolControl = async (e) => {
     e.preventDefault();
     setSaving(true);
-    const { error } = await supabase.rpc('owner_manage_school', {
-      p_school_id: editingSchool.id,
-      p_approval_status: approvalStatus,
-      p_plan: plan,
-      p_ends_at: endsAt,
-      p_locked: locked
-    });
+    const { error } = await supabase
+      .from('schools')
+      .update({
+        approval_status: approvalStatus,
+        subscription_plan: plan,
+        subscription_ends_at: endsAt,
+        is_manually_locked: locked
+      })
+      .eq('id', editingSchool.id);
+
     setSaving(false);
     if (error) return notify(error.message, 'error');
     setEditingSchool(null);
@@ -848,6 +907,12 @@ function OwnerPortalTab({ ctx }) {
           Refresh List
         </button>
       </div>
+
+      {fetchError && (
+        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800">
+          <strong>Error loading schools:</strong> {fetchError}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 shadow-sm">
@@ -897,21 +962,21 @@ function OwnerPortalTab({ ctx }) {
                     {s.reg_number || 'NO-REG'}
                   </span>
                   <span className="text-[11px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">
-                    Code: {s.school_code}
+                    Code: {s.school_code || '-'}
                   </span>
                   <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                     s.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-800'
                     : s.approval_status === 'rejected' ? 'bg-rose-100 text-rose-800'
                     : 'bg-amber-100 text-amber-800'
                   }`}>
-                    {s.approval_status.replace('_', ' ')}
+                    {(s.approval_status || 'pending_approval').replace('_', ' ')}
                   </span>
                   <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                     s.subscription_plan === 'pro_bono' ? 'bg-fuchsia-100 text-fuchsia-800'
                     : s.subscription_plan === 'trial' ? 'bg-cyan-100 text-cyan-800'
                     : 'bg-blue-100 text-blue-800'
                   }`}>
-                    {s.subscription_plan.replace('_', ' ')}
+                    {(s.subscription_plan || 'trial').replace('_', ' ')}
                   </span>
                   {s.is_manually_locked && (
                     <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white">Locked</span>
@@ -919,7 +984,7 @@ function OwnerPortalTab({ ctx }) {
                 </div>
                 <h3 className="text-base font-bold text-slate-900 mt-1.5">{s.name}</h3>
                 <p className="text-xs text-slate-600">
-                  Admin: <strong>{s.admin_name}</strong> ({s.admin_email}) • Ends: <span className="font-mono font-semibold">{s.subscription_ends_at}</span>
+                  Admin: <strong>{s.admin_name}</strong> ({s.admin_email}) • Ends: <span className="font-mono font-semibold">{s.subscription_ends_at || '-'}</span>
                 </p>
               </div>
               <button
@@ -1009,7 +1074,7 @@ function OwnerPortalTab({ ctx }) {
 }
 
 // ============================================================================
-// 6. DASHBOARD TAB
+// 7. DASHBOARD TAB
 // ============================================================================
 function DashboardTab({ ctx, onNavigate }) {
   const { profile, catalogue, batches, bookings, breakages, techLeave, staff, labs, refreshAll, notify } = ctx;
@@ -1171,7 +1236,7 @@ function DashboardTab({ ctx, onNavigate }) {
                   </div>
                   <p className="text-xs font-bold text-slate-900 truncate">{bk.title}</p>
                   <p className="text-[11px] text-slate-600">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'} • {staff.find((s) => s.id === bk.teacher_id)?.full_name || 'Teacher'}</p>
-                  <p className="text-[11px] text-slate-500 mt-1 font-mono">{bk.booking_date} | {bk.start_time.slice(0, 5)}–{bk.end_time.slice(0, 5)}</p>
+                  <p className="text-[11px] text-slate-500 mt-1 font-mono">{bk.booking_date} | {String(bk.start_time).slice(0, 5)}–{String(bk.end_time).slice(0, 5)}</p>
                 </div>
               ))}
             </div>
@@ -1183,7 +1248,7 @@ function DashboardTab({ ctx, onNavigate }) {
 }
 
 // ============================================================================
-// 7. CATALOGUE & UNIFIED MULTI-ROOM STORAGE TAB
+// 8. CATALOGUE & UNIFIED MULTI-ROOM STORAGE TAB
 // ============================================================================
 function CatalogueTab({ ctx }) {
   const { profile, labs, catalogue, batches, refreshAll, notify } = ctx;
@@ -1502,7 +1567,7 @@ function CatalogueTab({ ctx }) {
 }
 
 // ============================================================================
-// 8. BOOKINGS, SMART 40-MIN BUFFER, REQUISITIONS & TECH LEAVE TAB
+// 9. BOOKINGS, SMART 40-MIN BUFFER, REQUISITIONS & TECH LEAVE TAB
 // ============================================================================
 function BookingsTab({ ctx }) {
   const { profile, labs, staff, catalogue, batches, bookings, requisitionItems, templates, techLeave, refreshAll, notify } = ctx;
@@ -1568,7 +1633,7 @@ function BookingsTab({ ctx }) {
       const exStart = toMinutes(ex.start_time);
       const exEnd = toMinutes(ex.end_time) + Number(ex.buffer_minutes || 0);
       if (newStart < exEnd && exStart < newEnd) {
-        return `Time clash with "${ex.title}" (${ex.start_time.slice(0, 5)}–${ex.end_time.slice(0, 5)}${ex.buffer_minutes > 0 ? ` +${ex.buffer_minutes}m reset` : ''}).`;
+        return `Time clash with "${ex.title}" (${String(ex.start_time).slice(0, 5)}–${String(ex.end_time).slice(0, 5)}${ex.buffer_minutes > 0 ? ` +${ex.buffer_minutes}m reset` : ''}).`;
       }
     }
     return null;
@@ -1740,7 +1805,7 @@ function BookingsTab({ ctx }) {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-bold text-cyan-900 bg-cyan-100 px-2 py-0.5 rounded-md">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'}</span>
                         <span className="text-xs font-mono font-bold text-slate-700 inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" /> {bk.start_time.slice(0, 5)}–{bk.end_time.slice(0, 5)}
+                          <Clock className="w-3.5 h-3.5" /> {String(bk.start_time).slice(0, 5)}–{String(bk.end_time).slice(0, 5)}
                           {bk.buffer_minutes > 0 && <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">+40m buffer</span>}
                         </span>
                         <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
@@ -1749,7 +1814,7 @@ function BookingsTab({ ctx }) {
                           : bk.status === 'in_progress' ? 'bg-blue-100 text-blue-800'
                           : bk.status === 'rejected' ? 'bg-rose-100 text-rose-700'
                           : 'bg-amber-100 text-amber-800'
-                        }`}>{bk.status.replace('_', ' ')}</span>
+                        }`}>{String(bk.status || '').replace('_', ' ')}</span>
                       </div>
                       <h3 className="text-sm font-bold text-slate-900 mt-1">{bk.title}</h3>
                       <p className="text-xs text-slate-600">{staff.find((s) => s.id === bk.teacher_id)?.full_name} • {bk.student_count} students • {bk.experiment_nature}</p>
@@ -1963,7 +2028,7 @@ function BookingsTab({ ctx }) {
 }
 
 // ============================================================================
-// 9. BREAKAGES, SURCHARGES, EXTENSIONS & RECEIPTS TAB
+// 10. BREAKAGES, SURCHARGES, EXTENSIONS & RECEIPTS TAB
 // ============================================================================
 function BreakagesTab({ ctx }) {
   const { school, profile, labs, catalogue, batches, breakages, refreshAll, notify } = ctx;
@@ -1995,7 +2060,7 @@ function BreakagesTab({ ctx }) {
         const dl = br.extended_due_date || br.original_due_date;
         if (!(br.liability_status === 'surcharged_pending' && dl && dl < todayStr)) return false;
       } else if (statusFilter !== 'all' && br.liability_status !== statusFilter) return false;
-      return !q || br.student_name.toLowerCase().includes(q) || br.admission_number.toLowerCase().includes(q) || br.receipt_ref.toLowerCase().includes(q);
+      return !q || (br.student_name || '').toLowerCase().includes(q) || (br.admission_number || '').toLowerCase().includes(q) || (br.receipt_ref || '').toLowerCase().includes(q);
     });
   }, [breakages, search, statusFilter, todayStr]);
 
@@ -2080,7 +2145,7 @@ function BreakagesTab({ ctx }) {
                     : br.liability_status === 'waived' ? 'bg-slate-200 text-slate-700'
                     : br.liability_status === 'accidental' ? 'bg-blue-100 text-blue-800'
                     : isOverdue ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                  }`}>{isOverdue ? 'OVERDUE SURCHARGE' : br.liability_status.replace('_', ' ')}</span>
+                  }`}>{isOverdue ? 'OVERDUE SURCHARGE' : String(br.liability_status || '').replace('_', ' ')}</span>
                 </div>
                 <h3 className="text-sm font-bold text-slate-900 mt-1">{br.student_name} <span className="text-cyan-700 font-mono">({br.admission_number})</span></h3>
                 <p className="text-xs text-slate-600">Broken: <strong>{br.qty_broken} × {itemName}</strong> • Charge: <strong>KES {Number(br.total_cost).toFixed(2)}</strong>{deadline && ` • Deadline: ${deadline}`}{br.bursar_ref && ` • Bursar Ref: ${br.bursar_ref}`}</p>
@@ -2182,7 +2247,7 @@ function BreakagesTab({ ctx }) {
 }
 
 // ============================================================================
-// 10. TECHNICIAN PROCUREMENT TAB
+// 11. TECHNICIAN PROCUREMENT TAB
 // ============================================================================
 function ProcurementTab({ ctx }) {
   const { profile, catalogue, staff, procurement, refreshAll, notify } = ctx;
@@ -2306,7 +2371,7 @@ function ProcurementTab({ ctx }) {
 }
 
 // ============================================================================
-// 11. REPORTS TAB
+// 12. REPORTS TAB
 // ============================================================================
 function ReportsTab({ ctx }) {
   const { school, labs, staff, catalogue, batches, bookings, breakages } = ctx;
@@ -2332,12 +2397,12 @@ function ReportsTab({ ctx }) {
     if (reportType === 'breakages') {
       const columns = ['Receipt Ref', 'Date', 'Student Name', 'Adm No.', 'Apparatus', 'Qty', 'Cost (KES)', 'Status', 'Deadline'];
       const rows = breakages
-        .filter((b) => (!dateFrom || b.created_at.slice(0, 10) >= dateFrom) && (!dateTo || b.created_at.slice(0, 10) <= dateTo))
+        .filter((b) => (!dateFrom || String(b.created_at).slice(0, 10) >= dateFrom) && (!dateTo || String(b.created_at).slice(0, 10) <= dateTo))
         .filter((b) => statusFilter === 'all' || b.liability_status === statusFilter)
         .map((b) => [
-          b.receipt_ref, b.created_at.slice(0, 10), b.student_name, b.admission_number,
+          b.receipt_ref, String(b.created_at).slice(0, 10), b.student_name, b.admission_number,
           catalogue.find((c) => c.id === b.item_id)?.name || 'Apparatus', String(b.qty_broken),
-          Number(b.total_cost).toFixed(2), b.liability_status.replace('_', ' '), b.extended_due_date || b.original_due_date || '-'
+          Number(b.total_cost).toFixed(2), String(b.liability_status || '').replace('_', ' '), b.extended_due_date || b.original_due_date || '-'
         ]);
       return { title: 'Breakages, Waivers & Surcharges Report', columns, rows };
     }
@@ -2347,7 +2412,7 @@ function ReportsTab({ ctx }) {
       .filter((b) => labFilter === 'all' || b.lab_id === labFilter)
       .filter((b) => statusFilter === 'all' || b.status === statusFilter)
       .map((b) => [
-        b.booking_date, `${b.start_time.slice(0, 5)}-${b.end_time.slice(0, 5)}`,
+        b.booking_date, `${String(b.start_time).slice(0, 5)}-${String(b.end_time).slice(0, 5)}`,
         labs.find((l) => l.id === b.lab_id)?.name || 'Lab', staff.find((s) => s.id === b.teacher_id)?.full_name || 'Teacher',
         b.session_type, `${b.title}${b.experiment_nature ? ` (${b.experiment_nature})` : ''}`,
         String(b.student_count), b.status, b.session_summary || '-'
@@ -2422,7 +2487,7 @@ function ReportsTab({ ctx }) {
 }
 
 // ============================================================================
-// 12. ADMIN SCHOOL SETTINGS, LABS & STAFF LOGINS TAB
+// 13. ADMIN SCHOOL SETTINGS, LABS & STAFF LOGINS TAB
 // ============================================================================
 function AdminSettingsTab({ ctx }) {
   const { school, labs, staff, refreshAll, notify } = ctx;
@@ -2536,7 +2601,7 @@ function AdminSettingsTab({ ctx }) {
 }
 
 // ============================================================================
-// 13. MAIN APPLICATION SHELL, PENDING APPROVAL & OWNER PORTAL ROUTING
+// 14. MAIN APPLICATION SHELL, PENDING APPROVAL & OWNER PORTAL ROUTING
 // ============================================================================
 function MainApp() {
   const [loading, setLoading] = useState(true);
@@ -2570,44 +2635,48 @@ function MainApp() {
 
   const loadWorkspaceData = useCallback(async (activeSession) => {
     if (!activeSession?.user) { setProfile(null); setSchool(null); return; }
-    const { data: prof, error: profErr } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', activeSession.user.id)
-      .maybeSingle();
+    try {
+      const { data: prof, error: profErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', activeSession.user.id)
+        .maybeSingle();
 
-    if (profErr) {
-      notify(profErr.message, 'error');
-      return;
+      if (profErr) {
+        notify(profErr.message, 'error');
+        return;
+      }
+
+      if (!prof || !prof.school_id) {
+        setProfile(prof || null);
+        setSchool(null);
+        return;
+      }
+      setProfile(prof);
+
+      const [schRes, lRes, sRes, cRes, baRes, bkRes, rqRes, tpRes, prRes, lvRes, brRes] = await Promise.all([
+        supabase.from('schools').select('*').eq('id', prof.school_id).maybeSingle(),
+        supabase.from('labs').select('*').order('name'),
+        supabase.from('profiles').select('*').order('full_name'),
+        supabase.from('catalogue_items').select('*').order('name'),
+        supabase.from('stock_batches').select('*').order('expiry_date', { ascending: true, nullsFirst: false }),
+        supabase.from('lab_bookings').select('*').order('booking_date', { ascending: false }).order('start_time', { ascending: true }),
+        supabase.from('requisition_items').select('*'),
+        supabase.from('practical_templates').select('*').order('title'),
+        supabase.from('procurement_requests').select('*').order('created_at', { ascending: false }),
+        supabase.from('tech_unavailability').select('*').order('start_date', { ascending: true }),
+        supabase.from('breakage_records').select('*').order('created_at', { ascending: false })
+      ]);
+
+      if (schRes.error) notify(schRes.error.message, 'error');
+      if (schRes.data) setSchool(schRes.data);
+      setLabs(lRes.data || []); setStaff(sRes.data || []); setCatalogue(cRes.data || []);
+      setBatches(baRes.data || []); setBookings(bkRes.data || []); setRequisitionItems(rqRes.data || []);
+      setTemplates(tpRes.data || []); setProcurement(prRes.data || []); setTechLeave(lvRes.data || []);
+      setBreakages(brRes.data || []);
+    } catch (err) {
+      notify(err.message || 'Error loading workspace', 'error');
     }
-
-    if (!prof || !prof.school_id) {
-      setProfile(prof || null);
-      setSchool(null);
-      return;
-    }
-    setProfile(prof);
-
-    const [schRes, lRes, sRes, cRes, baRes, bkRes, rqRes, tpRes, prRes, lvRes, brRes] = await Promise.all([
-      supabase.from('schools').select('*').eq('id', prof.school_id).maybeSingle(),
-      supabase.from('labs').select('*').order('name'),
-      supabase.from('profiles').select('*').order('full_name'),
-      supabase.from('catalogue_items').select('*').order('name'),
-      supabase.from('stock_batches').select('*').order('expiry_date', { ascending: true, nullsFirst: false }),
-      supabase.from('lab_bookings').select('*').order('booking_date', { ascending: false }).order('start_time', { ascending: true }),
-      supabase.from('requisition_items').select('*'),
-      supabase.from('practical_templates').select('*').order('title'),
-      supabase.from('procurement_requests').select('*').order('created_at', { ascending: false }),
-      supabase.from('tech_unavailability').select('*').order('start_date', { ascending: true }),
-      supabase.from('breakage_records').select('*').order('created_at', { ascending: false })
-    ]);
-
-    if (schRes.error) notify(schRes.error.message, 'error');
-    if (schRes.data) setSchool(schRes.data);
-    setLabs(lRes.data || []); setStaff(sRes.data || []); setCatalogue(cRes.data || []);
-    setBatches(baRes.data || []); setBookings(bkRes.data || []); setRequisitionItems(rqRes.data || []);
-    setTemplates(tpRes.data || []); setProcurement(prRes.data || []); setTechLeave(lvRes.data || []);
-    setBreakages(brRes.data || []);
   }, [notify]);
 
   const refreshAll = useCallback(async () => {
@@ -2621,11 +2690,14 @@ function MainApp() {
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const { data: { session: cur } } = await supabase.auth.getSession();
-      if (!mounted) return;
-      setSession(cur);
-      if (cur) await loadWorkspaceData(cur);
-      setLoading(false);
+      try {
+        const { data: { session: cur } } = await supabase.auth.getSession();
+        if (!mounted) return;
+        setSession(cur);
+        if (cur) await loadWorkspaceData(cur);
+      } finally {
+        if (mounted) setLoading(false);
+      }
     })();
     const { data: sub } = supabase.auth.onAuthStateChange(async (_e, s) => {
       if (isOnboardingRef.current) return;
@@ -2746,6 +2818,7 @@ function MainApp() {
       </div>
     );
   } else {
+    const planLabel = String(school?.subscription_plan || 'trial').replace('_', ' ');
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const expDate = school?.subscription_ends_at ? new Date(school.subscription_ends_at) : null;
     const daysPastExpiry = expDate ? Math.floor((today - expDate) / 86400000) : 0;
@@ -2761,7 +2834,7 @@ function MainApp() {
               <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-lg">M²</div>
               <h1 className="text-lg font-extrabold text-slate-900">Access Period Ended</h1>
               <p className="text-xs text-slate-600">
-                Access for <strong>{school?.name}</strong> is paused because the <strong>{school?.subscription_plan?.replace('_', ' ')}</strong> period ended on{' '}
+                Access for <strong>{school?.name}</strong> is paused because the <strong>{planLabel}</strong> period ended on{' '}
                 <span className="font-mono font-bold">{school?.subscription_ends_at}</span>. All laboratory records remain safely preserved.
               </p>
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1">
@@ -2803,7 +2876,7 @@ function MainApp() {
                       M² <span className="text-cyan-400">|</span> Maabara Manager
                     </span>
                     <span className="hidden sm:inline-block text-[10px] font-bold uppercase bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 px-2 py-0.5 rounded-full">
-                      {profile.role.replace('_', ' ')}
+                      {String(profile.role || '').replace('_', ' ')}
                     </span>
                     {school?.subscription_plan === 'pro_bono' && (
                       <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold uppercase bg-fuchsia-500/20 border border-fuchsia-400/30 text-fuchsia-200 px-2 py-0.5 rounded-full">
@@ -2829,8 +2902,8 @@ function MainApp() {
           {(expiringSoon || inGracePeriod) && (
             <div className={`px-4 py-2 text-xs font-semibold text-center ${inGracePeriod ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-900 border-b border-amber-200'}`}>
               {inGracePeriod
-                ? `Grace Period Active: ${school.subscription_plan.replace('_', ' ')} access ended on ${school.subscription_ends_at}. System locks in ${5 - daysPastExpiry} day(s).`
-                : `Reminder: ${school.name}'s ${school.subscription_plan.replace('_', ' ')} access ends on ${school.subscription_ends_at}.`}
+                ? `Grace Period Active: ${planLabel} access ended on ${school.subscription_ends_at}. System locks in ${5 - daysPastExpiry} day(s).`
+                : `Reminder: ${school.name}'s ${planLabel} access ends on ${school.subscription_ends_at}.`}
             </div>
           )}
 
@@ -2884,6 +2957,8 @@ function MainApp() {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <MainApp />
+    <AppErrorBoundary>
+      <MainApp />
+    </AppErrorBoundary>
   </React.StrictMode>
 );
