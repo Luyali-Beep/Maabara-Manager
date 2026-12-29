@@ -14,8 +14,8 @@ export default defineConfig({
         name: 'Maabara Manager',
         short_name: 'M²',
         description: 'School Science Laboratory Catalogue, Scheduling & Accountability System',
-        theme_color: '#0f766e',
-        background_color: '#f8fafc',
+        theme_color: '#0f172a',
+        background_color: '#f0f9ff',
         display: 'standalone',
         start_url: '/',
         icons: [
