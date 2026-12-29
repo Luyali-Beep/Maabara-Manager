@@ -4,22 +4,29 @@ import { createClient } from '@supabase/supabase-js';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import {
-  AlertCircle, AlertTriangle, BarChart3, BookmarkPlus, Building, Building2,
-  Calendar, CalendarClock, CalendarDays, CalendarPlus, Check, CheckCircle,
-  CheckCircle2, Clock, Download, Edit3, FileDown, FileSpreadsheet, FlaskConical,
-  KeyRound, LayoutDashboard, LogOut, MapPin, PackageCheck, PackagePlus, Plus,
-  Search, Settings, ShieldAlert, ShoppingCart, Sparkles, Trash2, UserPlus,
-  UserX, X, XCircle
+  AlertCircle, AlertTriangle, Award, BarChart3, BookmarkPlus, Building,
+  Building2, Calendar, CalendarClock, CalendarDays, CalendarPlus, Check,
+  CheckCircle, CheckCircle2, Clock, Crown, Download, Edit3, FileDown,
+  FileSpreadsheet, FlaskConical, KeyRound, LayoutDashboard, Lock, LogOut,
+  MapPin, PackageCheck, PackagePlus, Plus, Search, Settings, ShieldAlert,
+  ShieldCheck, ShoppingCart, Sparkles, Trash2, Unlock, UserPlus, UserX,
+  X, XCircle
 } from 'lucide-react';
 import './index.css';
 
 // ============================================================================
-// 1. SUPABASE CONNECTION
+// 1. SUPABASE CONNECTION & OWNER EMAILS
 // ============================================================================
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || 'https://stvahbcenqelwkialowz.supabase.co';
 const SUPABASE_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Mp-101QBt8Jbx0I8xKRWUw_fVnv6Ahb';
+
+const OWNER_EMAILS = [
+  'luyashliz@gmail.com',
+  'ianlinyali@gmail.com',
+  'ianlinyali78@mwalimu.tsc.go.ke'
+];
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -48,6 +55,12 @@ function toMinutes(timeStr) {
   return h * 60 + m;
 }
 
+function addDaysToDateStr(baseDateStr, days) {
+  const d = baseDateStr ? new Date(baseDateStr) : new Date();
+  d.setDate(d.getDate() + Number(days));
+  return d.toISOString().split('T')[0];
+}
+
 function downloadSurchargeSlipPdf({ school, record, itemName }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'portrait' });
   const schoolName = school?.name || 'Maabara Manager School';
@@ -63,7 +76,7 @@ function downloadSurchargeSlipPdf({ school, record, itemName }) {
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.text(school?.motto_or_address || 'Science Department — Official Breakage Surcharge Slip', 74, 18.5, { align: 'center' });
-  doc.text(`Receipt Ref: ${record.receipt_ref}`, 74, 23.5, { align: 'center' });
+  doc.text(`Reg: ${school?.reg_number || '-'}  |  Receipt Ref: ${record.receipt_ref}`, 74, 23.5, { align: 'center' });
 
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(11);
@@ -105,7 +118,7 @@ function downloadSurchargeSlipPdf({ school, record, itemName }) {
   doc.text('Bursar / Accounts Stamp: _________________', 80, finalY);
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Generated via M² | Maabara Manager on ${new Date().toLocaleString()}`, 74, 200, { align: 'center' });
+  doc.text(`M² | Maabara Manager by Click & Draft — ${new Date().toLocaleString()}`, 74, 200, { align: 'center' });
 
   doc.save(`Surcharge_${record.admission_number}_${record.receipt_ref}.pdf`);
 }
@@ -124,7 +137,7 @@ function downloadReportPdf({ school, title, subtitle, columns, rows, filename })
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text(`${school?.name || 'Maabara Manager'} (${school?.school_code || ''})`, 14, 11);
+  doc.text(`${school?.name || 'Maabara Manager'} (${school?.reg_number || school?.school_code || ''})`, 14, 11);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text(`${title}  |  Generated: ${new Date().toLocaleString()}`, 14, 18);
@@ -159,7 +172,7 @@ function downloadCsv({ columns, rows, filename }) {
 }
 
 // ============================================================================
-// 3. SCIENTIFIC BRAND ANIMATIONS (Atom Logo + Effervescent Conical Flask)
+// 3. BRANDING: ATOM LOGO, DRIPPING EFFERVESCENT FLASK & SUBTLE FOOTER
 // ============================================================================
 function AtomLogo({ animate = true, size = 34, darkBg = false }) {
   const stroke1 = darkBg ? '#22d3ee' : '#0891b2';
@@ -181,9 +194,9 @@ function AtomLogo({ animate = true, size = 34, darkBg = false }) {
   );
 }
 
-function EffervescentFlask({ label = '', darkBg = false, size = 148 }) {
+function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
   const glassStroke = darkBg ? '#67e8f9' : '#0f172a';
-  const glassFill = darkBg ? 'rgba(15, 23, 42, 0.45)' : 'rgba(240, 249, 255, 0.85)';
+  const glassFill = darkBg ? 'rgba(15, 23, 42, 0.4)' : 'rgba(240, 249, 255, 0.85)';
   return (
     <div className="flex flex-col items-center justify-center gap-3">
       <svg
@@ -196,68 +209,100 @@ function EffervescentFlask({ label = '', darkBg = false, size = 148 }) {
         <defs>
           <linearGradient id="reagentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#06b6d4" />
-            <stop offset="52%" stopColor="#3b82f6" />
+            <stop offset="50%" stopColor="#3b82f6" />
             <stop offset="100%" stopColor="#d946ef" />
           </linearGradient>
           <linearGradient id="foamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#f0abfc" />
+            <stop offset="0%" stopColor="#f5d0fe" />
             <stop offset="100%" stopColor="#22d3ee" />
           </linearGradient>
+          <radialGradient id="puddleGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.65" />
+            <stop offset="60%" stopColor="#d946ef" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="#06b6d4" stopOpacity="0" />
+          </radialGradient>
           <clipPath id="flaskInterior">
             <path d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z" />
           </clipPath>
         </defs>
 
-        {/* Subtle glowing aura behind flask */}
+        {/* Wet Liquid Puddle & Reflection at the Base */}
+        <ellipse cx="80" cy="164" rx="64" ry="8.5" fill="url(#puddleGrad)" className="animate-puddle" />
+        <ellipse cx="80" cy="163" rx="46" ry="3.5" fill="#67e8f9" opacity="0.28" />
+
+        {/* Subtle Glowing Reaction Aura */}
         <circle cx="80" cy="116" r="54" fill={darkBg ? '#06b6d4' : '#38bdf8'} opacity={darkBg ? '0.12' : '0.15'} />
 
-        {/* Colored Reagents Inside Conical Flask */}
+        {/* Colored Reagents & Intense Effervescence Inside Flask */}
         <g clipPath="url(#flaskInterior)">
-          <rect x="20" y="92" width="120" height="75" fill="url(#reagentGrad)" className="animate-reagent-glow" />
-          {/* Secondary emerald reaction swirl band */}
-          <path d="M20 128 Q55 118 85 128 T142 124 L142 166 L20 166 Z" fill="#10b981" opacity="0.45" />
-          {/* Rising Effervescence Bubbles Inside Liquid & Neck */}
-          <circle cx="56" cy="150" r="4" fill="#a5f3fc" className="animate-bubble-1" />
-          <circle cx="82" cy="154" r="5" fill="#f5d0fe" className="animate-bubble-2" />
-          <circle cx="102" cy="148" r="3.5" fill="#6ee7b7" className="animate-bubble-3" />
-          <circle cx="72" cy="134" r="3.8" fill="#ffffff" opacity="0.85" className="animate-bubble-2" />
-          <circle cx="89" cy="126" r="3" fill="#a5f3fc" className="animate-bubble-1" />
-          <circle cx="78" cy="108" r="3.5" fill="#f0abfc" className="animate-bubble-3" />
+          <rect x="20" y="88" width="120" height="78" fill="url(#reagentGrad)" className="animate-reagent-glow" />
+          {/* Curved Meniscus Surface Wave */}
+          <path d="M22 89 Q55 83 80 89 T138 87 L138 166 L22 166 Z" fill="#10b981" opacity="0.35" className="animate-meniscus" />
+          <path d="M20 128 Q55 118 85 128 T142 124 L142 166 L20 166 Z" fill="#0891b2" opacity="0.45" />
+
+          {/* Staggered Effervescence Fizz Bubbles */}
+          <circle cx="48" cy="154" r="3.5" fill="#a5f3fc" className="animate-bubble-1" />
+          <circle cx="64" cy="150" r="4.5" fill="#f5d0fe" className="animate-bubble-2" />
+          <circle cx="80" cy="156" r="3.8" fill="#ffffff" opacity="0.9" className="animate-bubble-3" />
+          <circle cx="96" cy="152" r="4.2" fill="#6ee7b7" className="animate-bubble-4" />
+          <circle cx="110" cy="155" r="3" fill="#a5f3fc" className="animate-bubble-1" />
+          <circle cx="72" cy="136" r="3.2" fill="#f0abfc" className="animate-bubble-3" />
+          <circle cx="88" cy="132" r="2.8" fill="#ffffff" opacity="0.85" className="animate-bubble-2" />
+          <circle cx="78" cy="112" r="3.4" fill="#67e8f9" className="animate-bubble-4" />
         </g>
 
-        {/* Effervescent Colored Foam Cresting at the Mouth */}
+        {/* Dripping Foam Rivulets Hugging the Outer Slanted Glass Walls */}
+        <path
+          d="M59 47 L63 49 L63 72 L25 154"
+          stroke="#e879f9"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.8"
+          className="animate-rivulet-left"
+        />
+        <path
+          d="M101 47 L97 49 L97 72 L135 154"
+          stroke="#22d3ee"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.8"
+          className="animate-rivulet-right"
+        />
+
+        {/* Sliding Foam Droplets Following Exact Glass Wall Slope */}
+        <circle cx="59" cy="47" r="4" fill="#f0abfc" className="animate-bead-left" />
+        <circle cx="101" cy="47" r="4" fill="#22d3ee" className="animate-bead-right" />
+
+        {/* Frothy Colored Effervescence Cresting & Overflowing at Mouth */}
         <g className="animate-foam-1">
-          <circle cx="67" cy="43" r="9.5" fill="url(#foamGrad)" />
-          <circle cx="80" cy="37" r="12" fill="#f0abfc" />
-          <circle cx="94" cy="43" r="9" fill="#67e8f9" />
+          <circle cx="65" cy="42" r="9.5" fill="url(#foamGrad)" />
+          <circle cx="80" cy="36" r="12.5" fill="#f0abfc" />
+          <circle cx="95" cy="42" r="9" fill="#67e8f9" />
+          <circle cx="58" cy="45" r="5" fill="#e879f9" />
+          <circle cx="102" cy="45" r="5" fill="#22d3ee" />
         </g>
         <g className="animate-foam-2">
-          <circle cx="74" cy="47" r="8" fill="#6ee7b7" opacity="0.9" />
-          <circle cx="87" cy="46" r="8.5" fill="#e879f9" opacity="0.9" />
-          <circle cx="80" cy="27" r="4.5" fill="#a5f3fc" opacity="0.85" />
+          <circle cx="72" cy="46" r="8" fill="#6ee7b7" opacity="0.92" />
+          <circle cx="88" cy="45" r="8.5" fill="#e879f9" opacity="0.92" />
+          <circle cx="80" cy="24" r="4" fill="#a5f3fc" opacity="0.85" />
+          <circle cx="71" cy="27" r="2.8" fill="#f5d0fe" opacity="0.8" />
         </g>
 
-        {/* Overflowing Effervescence Droplets Spilling Over the Rim */}
-        <g className="animate-spill-left">
-          <circle cx="58" cy="47" r="4.5" fill="#e879f9" />
-          <circle cx="55" cy="54" r="3" fill="#22d3ee" />
-        </g>
-        <g className="animate-spill-right">
-          <circle cx="102" cy="47" r="4.5" fill="#22d3ee" />
-          <circle cx="105" cy="55" r="3" fill="#34d399" />
-        </g>
-
-        {/* Conical Flask Glass Body & Lip */}
+        {/* Conical Flask Glass Outline & Flared Rim */}
         <path
           d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z"
           stroke={glassStroke}
           strokeWidth="3.5"
           strokeLinejoin="round"
           fill={glassFill}
-          fillOpacity="0.18"
+          fillOpacity="0.16"
         />
-        {/* Flared Flask Rim */}
         <rect x="57" y="42" width="46" height="6" rx="3" stroke={glassStroke} strokeWidth="2.8" fill={darkBg ? '#0f172a' : '#ffffff'} />
+
+        {/* Subtle Glass Specular Highlight */}
+        <line x1="68" y1="82" x2="40" y2="144" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.35" />
 
         {/* Graduation Marks */}
         <line x1="88" y1="104" x2="102" y2="104" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
@@ -268,6 +313,32 @@ function EffervescentFlask({ label = '', darkBg = false, size = 148 }) {
         <p className={`text-sm font-semibold ${darkBg ? 'text-cyan-200' : 'text-slate-700'}`}>{label}</p>
       )}
     </div>
+  );
+}
+
+function ClickDraftFooter({ darkBg = false }) {
+  return (
+    <footer
+      className={`w-full py-3 px-4 border-t text-[11px] ${
+        darkBg
+          ? 'bg-slate-950 border-slate-800/80 text-slate-400'
+          : 'bg-white border-slate-200 text-slate-500'
+      }`}
+    >
+      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left">
+        <div>
+          <span className={`font-semibold ${darkBg ? 'text-slate-300' : 'text-slate-700'}`}>Click &amp; Draft</span>
+          <span> • Designed by </span>
+          <span className={`font-semibold ${darkBg ? 'text-slate-300' : 'text-slate-700'}`}>Ian Luyali</span>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <a href="tel:+254727987669" className="hover:text-cyan-500 transition">Tel: +254 727 987 669</a>
+          <a href="mailto:luyashliz@gmail.com" className="hover:text-cyan-500 transition">General: luyashliz@gmail.com</a>
+          <a href="mailto:ianlinyali@gmail.com" className="hover:text-cyan-500 transition">Dev: ianlinyali@gmail.com</a>
+          <a href="mailto:ianlinyali78@mwalimu.tsc.go.ke" className="hover:text-cyan-500 transition">TSC: ianlinyali78@mwalimu.tsc.go.ke</a>
+        </div>
+      </div>
+    </footer>
   );
 }
 
@@ -301,9 +372,7 @@ function InstallPwaButton({ darkBg = false }) {
     <button
       onClick={handleInstall}
       className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-sm active:scale-95 transition cursor-pointer ${
-        darkBg
-          ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
-          : 'bg-cyan-600 text-white hover:bg-cyan-700'
+        darkBg ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400' : 'bg-cyan-600 text-white hover:bg-cyan-700'
       }`}
     >
       <Download className="h-3.5 w-3.5" />
@@ -313,7 +382,7 @@ function InstallPwaButton({ darkBg = false }) {
 }
 
 // ============================================================================
-// 4. FULL-SCREEN SCIENTIFIC LANDING & MULTI-TENANT AUTH SCREEN
+// 4. FULL-SCREEN SCIENTIFIC LANDING & STREAMLINED AUTH SCREEN
 // ============================================================================
 function AuthScreen({ ctx }) {
   const { refreshAll, notify } = ctx;
@@ -325,12 +394,9 @@ function AuthScreen({ ctx }) {
   const [password, setPassword] = useState('');
 
   const [schoolName, setSchoolName] = useState('');
-  const [schoolCode, setSchoolCode] = useState('');
-  const [motto, setMotto] = useState('');
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
-  const [labNames, setLabNames] = useState(['Chemistry Lab 1', 'Biology Lab', 'Physics Lab']);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -340,7 +406,7 @@ function AuthScreen({ ctx }) {
       const { error: signErr } = await supabase.auth.signInWithPassword({ email, password });
       if (signErr) throw signErr;
       await refreshAll();
-      notify('Welcome back!');
+      notify('Signed in!');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -360,15 +426,12 @@ function AuthScreen({ ctx }) {
       }
       const { error: rpcErr } = await supabase.rpc('onboard_school', {
         p_school_name: schoolName,
-        p_school_code: schoolCode,
-        p_motto: motto,
-        p_labs: labNames.filter((l) => l.trim() !== ''),
         p_admin_name: adminName,
         p_admin_email: adminEmail
       });
       if (rpcErr) throw rpcErr;
       await refreshAll();
-      notify(`${schoolName} workspace initialized!`);
+      notify('School registration submitted for owner approval!');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -377,207 +440,406 @@ function AuthScreen({ ctx }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 grid lg:grid-cols-12">
-      {/* Left Wide Scientific Hero Showcase */}
-      <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-950 text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-between">
-        <div
-          className="absolute inset-0 opacity-15 pointer-events-none"
-          style={{
-            backgroundImage: 'radial-gradient(circle at 1px 1px, #38bdf8 1px, transparent 0)',
-            backgroundSize: '28px 28px'
-          }}
-        />
+    <div className="min-h-screen flex flex-col bg-slate-950">
+      <div className="flex-1 grid lg:grid-cols-12">
+        {/* Left Hero Showcase */}
+        <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-950 text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-between">
+          <div
+            className="absolute inset-0 opacity-15 pointer-events-none"
+            style={{
+              backgroundImage: 'radial-gradient(circle at 1px 1px, #38bdf8 1px, transparent 0)',
+              backgroundSize: '28px 28px'
+            }}
+          />
 
-        {/* Top Brand Row */}
-        <div className="relative z-10 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-slate-900/80 border border-cyan-500/30 rounded-2xl p-2 shadow-lg">
-              <AtomLogo animate={true} size={36} darkBg={true} />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                M² <span className="text-cyan-400">|</span> Maabara Manager
-              </h1>
-              <p className="text-xs text-cyan-200/80">Unified Science Laboratory Operations Platform</p>
-            </div>
-          </div>
-          <InstallPwaButton darkBg={true} />
-        </div>
-
-        {/* Center Hero Visual + Value Proposition */}
-        <div className="relative z-10 my-8 lg:my-0 grid md:grid-cols-12 items-center gap-6">
-          <div className="md:col-span-7 space-y-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 px-3 py-1 text-[11px] font-semibold text-cyan-300">
-              <Sparkles className="w-3.5 h-3.5" /> Chemistry • Biology • Physics
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight text-white">
-              Precision Control for Every Bench, Reagent &amp; Practical.
-            </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Manage shared multi-room catalogues, clash-free lab schedules with smart 40-minute reset buffers, FEFO chemical expiry alerts, and student breakage surcharge receipts—all isolated securely for your school.
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
-              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-                <p className="text-xs font-bold text-cyan-300">Smart Buffers</p>
-                <p className="text-[11px] text-slate-300 mt-0.5">40m prep lock for practicals; 0m for study visits.</p>
-              </div>
-              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-                <p className="text-xs font-bold text-fuchsia-300">Expiry Watch</p>
-                <p className="text-[11px] text-slate-300 mt-0.5">1-year, 6-month &amp; expired batch alerts.</p>
-              </div>
-              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-                <p className="text-xs font-bold text-emerald-300">Surcharge Slips</p>
-                <p className="text-[11px] text-slate-300 mt-0.5">Track admission numbers, waivers &amp; PDF receipts.</p>
-              </div>
-              <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-                <p className="text-xs font-bold text-sky-300">Tenant Isolated</p>
-                <p className="text-[11px] text-slate-300 mt-0.5">Every school operates privately under one portal.</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="md:col-span-5 flex justify-center">
-            <EffervescentFlask darkBg={true} size={175} />
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 border-t border-white/10 pt-4">
-          <span>Installable PWA • Works seamlessly on Desktop, Tablet &amp; Mobile</span>
-          <span className="font-mono text-cyan-300/80">M² Scientific Suite</span>
-        </div>
-      </div>
-
-      {/* Right Spacious Login / Register School Panel */}
-      <div className="lg:col-span-5 bg-slate-50 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
-          <div className="mb-6">
-            <h3 className="text-xl font-extrabold text-slate-900">
-              {mode === 'login' ? 'Sign In to Your School Lab' : 'Register Your School Workspace'}
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              {mode === 'login'
-                ? 'Your account automatically opens only your school’s isolated workspace.'
-                : 'Create a private laboratory portal with custom rooms and staff roles.'}
-            </p>
-          </div>
-
-          <div className="flex rounded-xl bg-slate-100 p-1 mb-5">
-            <button
-              type="button"
-              onClick={() => { setMode('login'); setError(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                mode === 'login' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" /> Staff Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('onboard'); setError(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                mode === 'onboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" /> Register New School
-            </button>
-          </div>
-
-          {error && (
-            <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">{error}</div>
-          )}
-
-          {mode === 'login' ? (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Staff Email</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="tech@school.ac.ke"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
-                />
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="bg-slate-900/80 border border-cyan-500/30 rounded-2xl p-2 shadow-lg">
+                <AtomLogo animate={true} size={36} darkBg={true} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
-                />
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                  M² <span className="text-cyan-400">|</span> Maabara Manager
+                </h1>
+                <p className="text-xs text-cyan-200/80">Unified Science Laboratory Operations Platform</p>
               </div>
+            </div>
+            <InstallPwaButton darkBg={true} />
+          </div>
+
+          <div className="relative z-10 my-8 lg:my-0 grid md:grid-cols-12 items-center gap-6">
+            <div className="md:col-span-7 space-y-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 px-3 py-1 text-[11px] font-semibold text-cyan-300">
+                <Sparkles className="w-3.5 h-3.5" /> Chemistry • Biology • Physics
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight text-white">
+                Precision Control for Every Bench, Reagent &amp; Practical.
+              </h2>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                Manage shared multi-room catalogues, clash-free lab schedules with smart 40-minute reset buffers, FEFO chemical expiry alerts, and student breakage surcharge receipts—all isolated securely for your school.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                  <p className="text-xs font-bold text-cyan-300">Smart Buffers</p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">40m prep lock for practicals; 0m for study visits.</p>
+                </div>
+                <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                  <p className="text-xs font-bold text-fuchsia-300">Expiry Watch</p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">1-year, 6-month &amp; expired batch alerts.</p>
+                </div>
+                <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                  <p className="text-xs font-bold text-emerald-300">Surcharge Slips</p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">Track admission numbers, waivers &amp; PDF receipts.</p>
+                </div>
+                <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                  <p className="text-xs font-bold text-sky-300">Tenant Isolated</p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">Verified schools operate privately under one portal.</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="md:col-span-5 flex justify-center">
+              <EffervescentFlask darkBg={true} size={185} />
+            </div>
+          </div>
+
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 border-t border-white/10 pt-4">
+            <span>Installable PWA • Desktop, Tablet &amp; Mobile Ready</span>
+            <span className="font-mono text-cyan-300/80">M² Scientific Suite</span>
+          </div>
+        </div>
+
+        {/* Right Spacious Auth Panel */}
+        <div className="lg:col-span-5 bg-slate-50 flex items-center justify-center p-6 sm:p-10">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
+            <div className="mb-6">
+              <h3 className="text-xl font-extrabold text-slate-900">
+                {mode === 'login' ? 'Sign In to Your School Lab' : 'Register Your School'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                {mode === 'login'
+                  ? 'Enter your credentials to open your school’s isolated workspace.'
+                  : 'Your school receives a unique Registration No. and enters owner review before activation.'}
+              </p>
+            </div>
+
+            <div className="flex rounded-xl bg-slate-100 p-1 mb-5">
               <button
-                disabled={busy}
-                className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer shadow-md"
+                type="button"
+                onClick={() => { setMode('login'); setError(''); }}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                  mode === 'login' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                {busy ? 'Authenticating...' : 'Enter Laboratory Workspace'}
+                <KeyRound className="w-3.5 h-3.5" /> Staff Sign In
               </button>
-            </form>
-          ) : (
-            <form onSubmit={handleOnboard} className="space-y-3.5 max-h-[60vh] overflow-y-auto pr-1">
-              <div className="grid sm:grid-cols-3 gap-2.5">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
-                  <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Natewa High School" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              <button
+                type="button"
+                onClick={() => { setMode('onboard'); setError(''); }}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                  mode === 'onboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5" /> Register School
+              </button>
+            </div>
+
+            {error && (
+              <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">{error}</div>
+            )}
+
+            {mode === 'login' ? (
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tech@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">School Code</label>
-                  <input value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} placeholder="Auto / NHS" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" />
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                  <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none" />
                 </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Motto / Address (Shown on Reports)</label>
-                <input value={motto} onChange={(e) => setMotto(e.target.value)} placeholder="P.O. Box 123 — Excellence in Science" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-700">Laboratories / Prep Rooms</label>
-                  <button type="button" onClick={() => setLabNames([...labNames, ''])} className="text-xs font-semibold text-cyan-700 inline-flex items-center gap-0.5 cursor-pointer">
-                    <Plus className="w-3.5 h-3.5" /> Add Lab
-                  </button>
+                <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer shadow-md">
+                  {busy ? 'Authenticating...' : 'Enter Laboratory Workspace'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleOnboard} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
+                  <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
                 </div>
-                <div className="space-y-1.5">
-                  {labNames.map((ln, idx) => (
-                    <div key={idx} className="flex gap-1.5">
-                      <input
-                        value={ln}
-                        onChange={(e) => { const c = [...labNames]; c[idx] = e.target.value; setLabNames(c); }}
-                        placeholder={`Lab ${idx + 1}`}
-                        className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                      />
-                      {labNames.length > 1 && (
-                        <button type="button" onClick={() => setLabNames(labNames.filter((_, i) => i !== idx))} className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Admin / HOD Full Name *</label>
+                  <input required value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="e.g. Ian Luyali" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
                 </div>
-              </div>
-              <div className="pt-2 border-t border-slate-200 space-y-2.5">
-                <p className="text-xs font-bold text-slate-600 uppercase">Primary Admin Account</p>
-                <input required value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Admin Full Name" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                <input type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                <input type="password" required minLength={6} value={adminPass} onChange={(e) => setAdminPass(e.target.value)} placeholder="Password (min 6 chars)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer">
-                {busy ? 'Creating School Workspace...' : 'Create School & Sign In'}
-              </button>
-            </form>
-          )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Admin Email *</label>
+                  <input type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="admin@school.ac.ke" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Password *</label>
+                  <input type="password" required minLength={6} value={adminPass} onChange={(e) => setAdminPass(e.target.value)} placeholder="Min 6 characters" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Your unique School Reg No., School Code, and initial labs are auto-generated. You can customize labs &amp; school details inside once approved.
+                </p>
+                <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer shadow-md">
+                  {busy ? 'Submitting Registration...' : 'Submit School Registration'}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       </div>
+      <ClickDraftFooter darkBg={true} />
     </div>
   );
 }
 
 // ============================================================================
-// 5. DASHBOARD TAB
+// 5. OWNER / SUPER ADMIN CONSOLE (APPROVALS, TRIALS, PRO BONO & SUBSCRIPTIONS)
+// ============================================================================
+function OwnerPortalTab({ ctx }) {
+  const { notify } = ctx;
+  const [schoolsList, setSchoolsList] = useState([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+
+  const [editingSchool, setEditingSchool] = useState(null);
+  const [approvalStatus, setApprovalStatus] = useState('approved');
+  const [plan, setPlan] = useState('trial');
+  const [endsAt, setEndsAt] = useState('');
+  const [locked, setLocked] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const loadSchools = useCallback(async () => {
+    setLoadingList(true);
+    const { data, error } = await supabase.rpc('owner_list_schools');
+    if (error) notify(error.message, 'error');
+    else setSchoolsList(data || []);
+    setLoadingList(false);
+  }, [notify]);
+
+  useEffect(() => {
+    loadSchools();
+  }, [loadSchools]);
+
+  const counts = useMemo(() => ({
+    pending: schoolsList.filter((s) => s.approval_status === 'pending_approval').length,
+    trial: schoolsList.filter((s) => s.approval_status === 'approved' && s.subscription_plan === 'trial').length,
+    proBono: schoolsList.filter((s) => s.approval_status === 'approved' && s.subscription_plan === 'pro_bono').length,
+    paid: schoolsList.filter((s) => s.approval_status === 'approved' && ['monthly', 'termly', 'yearly'].includes(s.subscription_plan)).length
+  }), [schoolsList]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return schoolsList
+      .filter((s) => filterStatus === 'all' || s.approval_status === filterStatus || s.subscription_plan === filterStatus)
+      .filter((s) => !q || s.name.toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q) || (s.admin_email || '').toLowerCase().includes(q));
+  }, [schoolsList, search, filterStatus]);
+
+  const openManage = (s) => {
+    setEditingSchool(s);
+    setApprovalStatus(s.approval_status === 'pending_approval' ? 'approved' : s.approval_status);
+    setPlan(s.subscription_plan || 'trial');
+    setEndsAt(s.subscription_ends_at || addDaysToDateStr(null, 14));
+    setLocked(Boolean(s.is_manually_locked));
+  };
+
+  const saveSchoolControl = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    const { error } = await supabase.rpc('owner_manage_school', {
+      p_school_id: editingSchool.id,
+      p_approval_status: approvalStatus,
+      p_plan: plan,
+      p_ends_at: endsAt,
+      p_locked: locked
+    });
+    setSaving(false);
+    if (error) return notify(error.message, 'error');
+    setEditingSchool(null);
+    await loadSchools();
+    notify(`Updated ${editingSchool.name}!`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-cyan-950 text-white rounded-2xl p-5 shadow-md flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase text-cyan-300 mb-1">
+            <Crown className="w-3.5 h-3.5" /> Click &amp; Draft Owner Console
+          </div>
+          <h2 className="text-lg font-extrabold">School Approvals, Trials, Pro Bono &amp; Subscriptions</h2>
+          <p className="text-xs text-slate-300">Review registrations, assign trial or pro bono days, and lock/unlock school tenants.</p>
+        </div>
+        <button onClick={loadSchools} className="rounded-xl bg-cyan-500 text-slate-950 px-3.5 py-2 text-xs font-bold hover:bg-cyan-400 cursor-pointer">
+          Refresh List
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Pending Approval</p>
+          <p className="text-2xl font-extrabold text-slate-900 mt-1">{counts.pending}</p>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 border-l-4 border-l-cyan-500 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Active Trials</p>
+          <p className="text-2xl font-extrabold text-slate-900 mt-1">{counts.trial}</p>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 border-l-4 border-l-fuchsia-500 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Pro Bono Schools</p>
+          <p className="text-2xl font-extrabold text-slate-900 mt-1">{counts.proBono}</p>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Paid Subscriptions</p>
+          <p className="text-2xl font-extrabold text-slate-900 mt-1">{counts.paid}</p>
+        </div>
+      </div>
+
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search school name, Reg No. (M2-...), or admin email..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white">
+          <option value="all">All Schools ({schoolsList.length})</option>
+          <option value="pending_approval">Pending Approval</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+          <option value="trial">Plan: Trial</option>
+          <option value="pro_bono">Plan: Pro Bono</option>
+        </select>
+      </div>
+
+      {loadingList ? (
+        <div className="bg-white rounded-2xl border border-slate-200"><EffervescentFlask label="Loading registered schools..." size={115} /></div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No schools found.</div>
+          ) : filtered.map((s) => (
+            <div key={s.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[11px] font-mono font-bold bg-slate-900 text-cyan-300 px-2.5 py-0.5 rounded-md">
+                    {s.reg_number || 'NO-REG'}
+                  </span>
+                  <span className="text-[11px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">
+                    Code: {s.school_code}
+                  </span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    s.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-800'
+                    : s.approval_status === 'rejected' ? 'bg-rose-100 text-rose-800'
+                    : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {s.approval_status.replace('_', ' ')}
+                  </span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    s.subscription_plan === 'pro_bono' ? 'bg-fuchsia-100 text-fuchsia-800'
+                    : s.subscription_plan === 'trial' ? 'bg-cyan-100 text-cyan-800'
+                    : 'bg-blue-100 text-blue-800'
+                  }`}>
+                    {s.subscription_plan.replace('_', ' ')}
+                  </span>
+                  {s.is_manually_locked && (
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white">Locked</span>
+                  )}
+                </div>
+                <h3 className="text-base font-bold text-slate-900 mt-1.5">{s.name}</h3>
+                <p className="text-xs text-slate-600">
+                  Admin: <strong>{s.admin_name}</strong> ({s.admin_email}) • Ends: <span className="font-mono font-semibold">{s.subscription_ends_at}</span>
+                </p>
+              </div>
+              <button
+                onClick={() => openManage(s)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                {s.approval_status === 'pending_approval' ? 'Review & Approve' : 'Manage Access'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editingSchool && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <form onSubmit={saveSchoolControl} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+            <div>
+              <span className="text-[11px] font-mono bg-slate-100 px-2 py-0.5 rounded">{editingSchool.reg_number}</span>
+              <h3 className="text-base font-bold text-slate-900 mt-1">Manage: {editingSchool.name}</h3>
+              <p className="text-xs text-slate-500">{editingSchool.admin_name} ({editingSchool.admin_email})</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Registration Status</label>
+                <select value={approvalStatus} onChange={(e) => setApprovalStatus(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                  <option value="approved">Approved (Grant Access)</option>
+                  <option value="pending_approval">Pending Approval</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Access Plan</label>
+                <select value={plan} onChange={(e) => setPlan(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                  <option value="trial">Trial Run (Free)</option>
+                  <option value="pro_bono">Pro Bono Offer (Free)</option>
+                  <option value="monthly">Monthly Paid</option>
+                  <option value="termly">Termly Paid</option>
+                  <option value="yearly">Yearly Paid</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Access End Date (Trial / Pro Bono / Subscription)</label>
+              <input type="date" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {[
+                  { label: '+14d Trial', days: 14 },
+                  { label: '+30d (1 Mo)', days: 30 },
+                  { label: '+90d (3 Mo)', days: 90 },
+                  { label: '+120d (Term)', days: 120 },
+                  { label: '+365d (1 Yr)', days: 365 }
+                ].map((preset) => (
+                  <button
+                    key={preset.days}
+                    type="button"
+                    onClick={() => setEndsAt(addDaysToDateStr(null, preset.days))}
+                    className="text-[11px] font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200 px-2 py-1 rounded-lg hover:bg-cyan-100 cursor-pointer"
+                  >
+                    Set {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} className="rounded" />
+              <span className="inline-flex items-center gap-1">
+                {locked ? <Lock className="w-3.5 h-3.5 text-rose-600" /> : <Unlock className="w-3.5 h-3.5 text-emerald-600" />}
+                Manually Lock School Access
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setEditingSchool(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
+              <button disabled={saving} className="px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl cursor-pointer">
+                {saving ? 'Saving...' : 'Save Access Settings'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 6. DASHBOARD TAB
 // ============================================================================
 function DashboardTab({ ctx, onNavigate }) {
   const { profile, catalogue, batches, bookings, breakages, techLeave, staff, labs, refreshAll, notify } = ctx;
@@ -751,7 +1013,7 @@ function DashboardTab({ ctx, onNavigate }) {
 }
 
 // ============================================================================
-// 6. CATALOGUE & UNIFIED MULTI-ROOM STORAGE TAB
+// 7. CATALOGUE & UNIFIED MULTI-ROOM STORAGE TAB
 // ============================================================================
 function CatalogueTab({ ctx }) {
   const { profile, labs, catalogue, batches, refreshAll, notify } = ctx;
@@ -941,7 +1203,7 @@ function CatalogueTab({ ctx }) {
               </div>
 
               <div className="mt-3 pt-3 border-t border-slate-100">
-                <p className="text-[11px] font-bold uppercase text-slate-400 mb-2">Storage Locations & Batches</p>
+                <p className="text-[11px] font-bold uppercase text-slate-400 mb-2">Storage Locations &amp; Batches</p>
                 {item.itemBatches.length === 0 ? <p className="text-xs text-slate-400 italic">No stock batches recorded yet.</p> : (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {item.itemBatches.map((b) => {
@@ -1070,7 +1332,7 @@ function CatalogueTab({ ctx }) {
 }
 
 // ============================================================================
-// 7. BOOKINGS, SMART 40-MIN BUFFER, REQUISITIONS & TECH LEAVE TAB
+// 8. BOOKINGS, SMART 40-MIN BUFFER, REQUISITIONS & TECH LEAVE TAB
 // ============================================================================
 function BookingsTab({ ctx }) {
   const { profile, labs, staff, catalogue, batches, bookings, requisitionItems, templates, techLeave, refreshAll, notify } = ctx;
@@ -1291,7 +1553,7 @@ function BookingsTab({ ctx }) {
           onClick={() => { setForm((p) => ({ ...p, lab_id: labs[0]?.id || '', booking_date: selectedDate })); setShowBookingModal(true); }}
           className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-cyan-800 cursor-pointer"
         >
-          <Plus className="w-4 h-4" /> Book Lab & Requisition
+          <Plus className="w-4 h-4" /> Book Lab &amp; Requisition
         </button>
       </div>
 
@@ -1331,7 +1593,7 @@ function BookingsTab({ ctx }) {
                         </>
                       )}
                       {isTechOrAdmin && bk.status === 'approved' && <button onClick={() => openStockFlow(bk, 'issue')} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Distribute Items</button>}
-                      {isTechOrAdmin && bk.status === 'in_progress' && <button onClick={() => openStockFlow(bk, 'return')} className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Return & Close</button>}
+                      {isTechOrAdmin && bk.status === 'in_progress' && <button onClick={() => openStockFlow(bk, 'return')} className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Return &amp; Close</button>}
                     </div>
                   </div>
                   {bkItems.length > 0 && (
@@ -1357,7 +1619,7 @@ function BookingsTab({ ctx }) {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-        <div className="flex items-center gap-2 mb-3"><UserX className="w-4 h-4 text-amber-600" /><h2 className="text-sm font-bold text-slate-800">Technician Availability & Planned Absence</h2></div>
+        <div className="flex items-center gap-2 mb-3"><UserX className="w-4 h-4 text-amber-600" /><h2 className="text-sm font-bold text-slate-800">Technician Availability &amp; Planned Absence</h2></div>
         {isTechOrAdmin && (
           <form onSubmit={logTechAbsence} className="grid sm:grid-cols-4 gap-2.5 mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
             <input type="date" required value={leaveForm.start_date} onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white" />
@@ -1382,7 +1644,7 @@ function BookingsTab({ ctx }) {
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={submitBooking} className="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Schedule Lab Visit & Practical Requisition</h3>
+              <h3 className="text-base font-bold text-slate-900">Schedule Lab Visit &amp; Practical Requisition</h3>
               {templates.length > 0 && (
                 <select onChange={(e) => {
                   const t = templates.find((x) => x.id === e.target.value);
@@ -1403,13 +1665,13 @@ function BookingsTab({ ctx }) {
 
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Laboratory</label>
+                <label className="block text-xs font-semibold mb-1">Laboratory</label>
                 <select required value={form.lab_id} onChange={(e) => setForm({ ...form, lab_id: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                   {labs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Visit Type</label>
+                <label className="block text-xs font-semibold mb-1">Visit Type</label>
                 <select value={form.session_type} onChange={(e) => setForm({ ...form, session_type: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                   <option value="practical">Practical Experiment (+40m buffer)</option>
                   <option value="study">Study / Theory Visit (0m buffer)</option>
@@ -1433,7 +1695,7 @@ function BookingsTab({ ctx }) {
                 <div><label className="block text-xs font-semibold mb-1">Nature of Practical</label><input value={form.experiment_nature} onChange={(e) => setForm({ ...form, experiment_nature: e.target.value })} placeholder="Volumetric analysis / Food tests..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
                 <div className="border-t border-slate-200 pt-3">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-700">Apparatus & Reagents List</span>
+                    <span className="text-xs font-bold text-slate-700">Apparatus &amp; Reagents List</span>
                     <div className="flex gap-2">
                       <button type="button" onClick={saveAsTemplate} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 cursor-pointer"><BookmarkPlus className="w-3.5 h-3.5" /> Save Template</button>
                       <button
@@ -1531,7 +1793,7 @@ function BookingsTab({ ctx }) {
 }
 
 // ============================================================================
-// 8. BREAKAGES, SURCHARGES, EXTENSIONS & RECEIPTS TAB
+// 9. BREAKAGES, SURCHARGES, EXTENSIONS & RECEIPTS TAB
 // ============================================================================
 function BreakagesTab({ ctx }) {
   const { school, profile, labs, catalogue, batches, breakages, refreshAll, notify } = ctx;
@@ -1719,7 +1981,7 @@ function BreakagesTab({ ctx }) {
             <div><label className="block text-xs font-semibold mb-1">Note / Waiver Reason</label><input value={form.waiver_or_note} onChange={(e) => setForm({ ...form, waiver_or_note: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
-              <button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Save & Update Stock</button>
+              <button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Save &amp; Update Stock</button>
             </div>
           </form>
         </div>
@@ -1750,7 +2012,7 @@ function BreakagesTab({ ctx }) {
 }
 
 // ============================================================================
-// 9. TECHNICIAN PROCUREMENT TAB
+// 10. TECHNICIAN PROCUREMENT TAB
 // ============================================================================
 function ProcurementTab({ ctx }) {
   const { profile, catalogue, staff, procurement, refreshAll, notify } = ctx;
@@ -1832,7 +2094,7 @@ function ProcurementTab({ ctx }) {
                 </>
               )}
               {canRequest && req.status === 'approved' && (
-                <button onClick={() => updateStatus(req, 'purchased')} className="inline-flex items-center gap-1 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><PackageCheck className="w-3.5 h-3.5" /> Received & Stocked</button>
+                <button onClick={() => updateStatus(req, 'purchased')} className="inline-flex items-center gap-1 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><PackageCheck className="w-3.5 h-3.5" /> Received &amp; Stocked</button>
               )}
             </div>
           </div>
@@ -1874,7 +2136,7 @@ function ProcurementTab({ ctx }) {
 }
 
 // ============================================================================
-// 10. REPORTS TAB
+// 11. REPORTS TAB
 // ============================================================================
 function ReportsTab({ ctx }) {
   const { school, labs, staff, catalogue, batches, bookings, breakages } = ctx;
@@ -1948,9 +2210,9 @@ function ReportsTab({ ctx }) {
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <select value={reportType} onChange={(e) => { setReportType(e.target.value); setStatusFilter('all'); }} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white">
-            <option value="sessions">Lab Visits & Practical Summaries</option>
-            <option value="inventory">Master Inventory & Locations</option>
-            <option value="breakages">Breakages & Surcharges</option>
+            <option value="sessions">Lab Visits &amp; Practical Summaries</option>
+            <option value="inventory">Master Inventory &amp; Locations</option>
+            <option value="breakages">Breakages &amp; Surcharges</option>
           </select>
           <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
           <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
@@ -1967,7 +2229,7 @@ function ReportsTab({ ctx }) {
         </div>
       </div>
 
-      {exporting ? <div className="bg-white rounded-2xl border border-slate-200"><EffervescentFlask label={`Preparing ${school?.name || ''} PDF Report...`} size={120} /></div> : (
+      {exporting ? <div className="bg-white rounded-2xl border border-slate-200"><EffervescentFlask label={`Preparing ${school?.name || ''} PDF Report...`} size={135} /></div> : (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
             <span className="text-xs font-bold text-slate-700">{school?.name} — {reportData.title}</span>
@@ -1990,12 +2252,11 @@ function ReportsTab({ ctx }) {
 }
 
 // ============================================================================
-// 11. ADMIN SCHOOL SETTINGS, LABS & STAFF LOGINS TAB
+// 12. ADMIN SCHOOL SETTINGS, LABS & STAFF LOGINS TAB
 // ============================================================================
 function AdminSettingsTab({ ctx }) {
   const { school, labs, staff, refreshAll, notify } = ctx;
   const [schoolName, setSchoolName] = useState(school?.name || '');
-  const [schoolCode, setSchoolCode] = useState(school?.school_code || '');
   const [motto, setMotto] = useState(school?.motto_or_address || '');
   const [newLabName, setNewLabName] = useState('');
   const [staffForm, setStaffForm] = useState({ full_name: '', email: '', password: '', role: 'teacher' });
@@ -2003,7 +2264,6 @@ function AdminSettingsTab({ ctx }) {
 
   useEffect(() => {
     setSchoolName(school?.name || '');
-    setSchoolCode(school?.school_code || '');
     setMotto(school?.motto_or_address || '');
   }, [school]);
 
@@ -2011,7 +2271,6 @@ function AdminSettingsTab({ ctx }) {
     e.preventDefault();
     const { error } = await supabase.from('schools').update({
       name: schoolName.trim(),
-      school_code: schoolCode.trim().toUpperCase(),
       motto_or_address: motto.trim()
     }).eq('id', school.id);
     if (error) return notify(error.message, 'error');
@@ -2054,10 +2313,13 @@ function AdminSettingsTab({ ctx }) {
   return (
     <div className="grid lg:grid-cols-2 gap-6">
       <form onSubmit={updateSchool} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
-        <div className="flex items-center gap-2 font-bold text-sm"><Building className="w-4 h-4 text-cyan-700" /><h2>School Details &amp; Tenant Code</h2></div>
+        <div className="flex items-center gap-2 font-bold text-sm"><Building className="w-4 h-4 text-cyan-700" /><h2>School Details &amp; Registration Info</h2></div>
+        <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+          <div><span className="text-slate-500 block">Reg Number</span><strong className="font-mono text-slate-900">{school?.reg_number}</strong></div>
+          <div><span className="text-slate-500 block">School Code</span><strong className="font-mono text-cyan-800">{school?.school_code}</strong></div>
+        </div>
         <div><label className="block text-xs font-semibold mb-1">School Name (Shown on Reports)</label><input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-        <div><label className="block text-xs font-semibold mb-1">School Code (Subscription Payment Ref)</label><input required value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" /></div>
-        <div><label className="block text-xs font-semibold mb-1">Motto / Address</label><input value={motto} onChange={(e) => setMotto(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+        <div><label className="block text-xs font-semibold mb-1">Motto / Address</label><input value={motto} onChange={(e) => setMotto(e.target.value)} placeholder="P.O. Box 123 — Motto" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
         <button className="rounded-xl bg-cyan-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer">Save School Info</button>
       </form>
 
@@ -2104,9 +2366,9 @@ function AdminSettingsTab({ ctx }) {
 }
 
 // ============================================================================
-// 12. MAIN APPLICATION SHELL & SUBSCRIPTION LOCKOUT
+// 13. MAIN APPLICATION SHELL, PENDING APPROVAL & OWNER PORTAL ROUTING
 // ============================================================================
-function App() {
+function MainApp() {
   const [loading, setLoading] = useState(true);
   const [school, setSchool] = useState(null);
   const [session, setSession] = useState(null);
@@ -2124,19 +2386,34 @@ function App() {
   const [toast, setToast] = useState(null);
   const [tab, setTab] = useState('dashboard');
 
+  // Streamlined Finish Linking Form State
+  const [linkSchoolName, setLinkSchoolName] = useState('');
+  const [linkAdminName, setLinkAdminName] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState('');
+
   const notify = useCallback((message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
-    setTimeout(() => setToast(null), 4000);
+    setTimeout(() => setToast(null), 4500);
   }, []);
+
+  const isSuperAdmin = useMemo(() => {
+    const email = (session?.user?.email || '').toLowerCase();
+    return OWNER_EMAILS.includes(email) || Boolean(profile?.is_super_admin);
+  }, [session, profile]);
 
   const loadWorkspaceData = useCallback(async (activeSession) => {
     if (!activeSession?.user) { setProfile(null); setSchool(null); return; }
     const { data: prof } = await supabase.from('profiles').select('*').eq('id', activeSession.user.id).maybeSingle();
-    if (!prof) { setProfile(null); setSchool(null); return; }
+    if (!prof || !prof.school_id) {
+      setProfile(prof || null);
+      setSchool(null);
+      return;
+    }
     setProfile(prof);
 
     const [schRes, lRes, sRes, cRes, baRes, bkRes, rqRes, tpRes, prRes, lvRes, brRes] = await Promise.all([
-      supabase.from('schools').select('*').eq('id', prof.school_id).single(),
+      supabase.from('schools').select('*').eq('id', prof.school_id).maybeSingle(),
       supabase.from('labs').select('*').order('name'),
       supabase.from('profiles').select('*').order('full_name'),
       supabase.from('catalogue_items').select('*').order('name'),
@@ -2189,178 +2466,271 @@ function App() {
     refreshAll, signOut, notify
   };
 
+  let screenContent = null;
+
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950">
-        <EffervescentFlask label="Loading M² | Maabara Manager..." darkBg={true} size={135} />
-      </div>
-    );
-  }
-
-  if (!session) {
-    return <AuthScreen ctx={ctx} />;
-  }
-
-  if (!profile) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
-          <h2 className="text-base font-extrabold text-slate-900">Finish Linking Your School</h2>
-          <p className="text-xs text-slate-600">
-            Signed in as <strong>{session.user.email}</strong>, but no school workspace is linked yet. Complete setup below:
-          </p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              const { error } = await supabase.rpc('onboard_school', {
-                p_school_name: fd.get('school_name'),
-                p_school_code: fd.get('school_code') || '',
-                p_motto: fd.get('motto') || '',
-                p_labs: String(fd.get('labs') || 'Chemistry Lab, Biology Lab, Physics Lab').split(','),
-                p_admin_name: fd.get('admin_name'),
-                p_admin_email: session.user.email
-              });
-              if (error) return notify(error.message, 'error');
-              await refreshAll();
-              notify('School linked! Welcome.');
-            }}
-            className="space-y-3"
-          >
-            <input name="school_name" required placeholder="School Name (e.g. Natewa High School)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            <input name="school_code" placeholder="School Code (optional, e.g. NHS)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" />
-            <input name="motto" placeholder="Motto / Address (Optional)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            <input name="labs" defaultValue="Chemistry Lab, Biology Lab, Physics Lab" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            <input name="admin_name" required placeholder="Your Full Name" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            <button className="w-full rounded-xl bg-cyan-700 py-2.5 text-xs font-semibold text-white hover:bg-cyan-800 cursor-pointer">
-              Complete School Setup
-            </button>
-          </form>
-          <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-600 cursor-pointer">
-            Sign Out
-          </button>
+    screenContent = (
+      <div className="min-h-screen flex flex-col justify-between bg-slate-950">
+        <div className="flex-1 flex items-center justify-center">
+          <EffervescentFlask label="Loading M² | Maabara Manager..." darkBg={true} size={145} />
         </div>
+        <ClickDraftFooter darkBg={true} />
       </div>
     );
-  }
-
-  // Subscription Expiry & Lockout Check
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const expDate = school?.subscription_ends_at ? new Date(school.subscription_ends_at) : null;
-  const daysPastExpiry = expDate ? Math.floor((today - expDate) / 86400000) : 0;
-  const isLocked = school?.is_manually_locked || daysPastExpiry > 5;
-  const inGracePeriod = !isLocked && daysPastExpiry > 0;
-  const expiringSoon = !isLocked && !inGracePeriod && daysPastExpiry >= -7;
-
-  if (isLocked) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-rose-200 p-6 text-center space-y-4">
-          <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-lg">M²</div>
-          <h1 className="text-lg font-extrabold text-slate-900">Subscription Expired</h1>
-          <p className="text-xs text-slate-600">
-            Access for <strong>{school?.name}</strong> is paused because the <strong>{school?.subscription_plan}</strong> plan ended on{' '}
-            <span className="font-mono font-bold">{school?.subscription_ends_at}</span>. All laboratory records remain safely preserved.
-          </p>
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1">
-            <p className="font-bold text-slate-800">Renewal Instructions:</p>
-            <p className="text-slate-600">• School Payment Ref: <strong className="font-mono text-cyan-800">{school?.school_code}</strong></p>
-            <p className="text-slate-600">• Contact system provider after M-Pesa or bank transfer to unlock immediately.</p>
-          </div>
-          <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Sign Out</button>
-        </div>
-      </div>
-    );
-  }
-
-  const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
-    { id: 'catalogue', label: 'Catalogue', icon: FlaskConical, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
-    { id: 'bookings', label: 'Bookings', icon: CalendarDays, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
-    { id: 'breakages', label: 'Breakages', icon: ShieldAlert, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
-    { id: 'procurement', label: 'Procurement', icon: ShoppingCart, roles: ['admin', 'main_tech', 'assistant_tech'] },
-    { id: 'reports', label: 'Reports', icon: BarChart3, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
-    { id: 'admin', label: 'School Setup', icon: Settings, roles: ['admin'] }
-  ].filter((i) => i.roles.includes(profile.role));
-
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-cyan-900/50 px-4 py-2.5 shadow-sm">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AtomLogo animate={false} size={32} darkBg={true} />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-extrabold text-white tracking-tight">
-                  M² <span className="text-cyan-400">|</span> Maabara Manager
-                </span>
-                <span className="hidden sm:inline-block text-[10px] font-bold uppercase bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 px-2 py-0.5 rounded-full">
-                  {profile.role.replace('_', ' ')}
-                </span>
+  } else if (!session) {
+    screenContent = <AuthScreen ctx={ctx} />;
+  } else if (!profile && isSuperAdmin) {
+    // Owner logged in directly without needing to belong to a school
+    screenContent = (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-cyan-900/50 px-4 py-2.5">
+          <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <AtomLogo animate={false} size={32} darkBg={true} />
+              <div>
+                <span className="text-base font-extrabold">M² <span className="text-cyan-400">|</span> Owner Platform</span>
+                <p className="text-[11px] text-cyan-300">{session.user.email}</p>
               </div>
-              <p className="text-[11px] text-slate-300 truncate">
-                {school?.name} {school?.school_code && <span className="font-mono text-cyan-300">({school.school_code})</span>}
-              </p>
+            </div>
+            <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer">
+              <LogOut className="w-3.5 h-3.5" /> Sign Out
+            </button>
+          </div>
+        </header>
+        <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+          <OwnerPortalTab ctx={ctx} />
+        </main>
+        <ClickDraftFooter />
+      </div>
+    );
+  } else if (!profile || !school) {
+    // Streamlined 2-field recovery if user signed up before school row was linked
+    screenContent = (
+      <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Complete School Registration</h2>
+            <p className="text-xs text-slate-600">
+              Signed in as <strong>{session.user.email}</strong>. Enter your school and name to generate your unique Registration No. and submit for approval.
+            </p>
+            {linkError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">{linkError}</div>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setLinkBusy(true);
+                setLinkError('');
+                try {
+                  const { error } = await supabase.rpc('onboard_school', {
+                    p_school_name: linkSchoolName,
+                    p_admin_name: linkAdminName,
+                    p_admin_email: session.user.email
+                  });
+                  if (error) throw error;
+                  await refreshAll();
+                  notify('School registration submitted!');
+                } catch (err) {
+                  setLinkError(err.message);
+                  notify(err.message, 'error');
+                } finally {
+                  setLinkBusy(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
+                <input required value={linkSchoolName} onChange={(e) => setLinkSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Your Full Name *</label>
+                <input required value={linkAdminName} onChange={(e) => setLinkAdminName(e.target.value)} placeholder="e.g. Ian Luyali" className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+              </div>
+              <button disabled={linkBusy} className="w-full rounded-xl bg-cyan-700 py-2.5 text-xs font-semibold text-white hover:bg-cyan-800 disabled:opacity-60 cursor-pointer">
+                {linkBusy ? 'Submitting...' : 'Complete School Setup'}
+              </button>
+            </form>
+            <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-600 cursor-pointer">
+              Sign Out
+            </button>
+          </div>
+        </div>
+        <ClickDraftFooter darkBg={true} />
+      </div>
+    );
+  } else if (school.approval_status !== 'approved' && !isSuperAdmin) {
+    // Pending Owner Approval or Rejected Gate
+    const isRejected = school.approval_status === 'rejected';
+    screenContent = (
+      <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 text-center space-y-4">
+            <div className={`mx-auto w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-lg ${isRejected ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'}`}>
+              M²
+            </div>
+            <h1 className="text-lg font-extrabold text-slate-900">
+              {isRejected ? 'Registration Declined' : 'Pending Owner Approval'}
+            </h1>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {isRejected
+                ? `The registration for ${school.name} was not approved. Please contact Click & Draft for assistance.`
+                : `Thank you! ${school.name} has been registered and is awaiting review by the platform owner before laboratory features are activated.`}
+            </p>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1">
+              <p><strong>School Reg No.:</strong> <span className="font-mono text-cyan-800 font-bold">{school.reg_number}</span></p>
+              <p><strong>School Code:</strong> <span className="font-mono">{school.school_code}</span></p>
+              <p className="pt-1 text-slate-500">For fast activation, contact Click &amp; Draft (+254 727 987 669 / luyashliz@gmail.com) with your Reg No.</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={refreshAll} className="flex-1 rounded-xl bg-slate-900 py-2 text-xs font-semibold text-white cursor-pointer">Check Status</button>
+              <button onClick={signOut} className="flex-1 rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 cursor-pointer">Sign Out</button>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <InstallPwaButton darkBg={true} />
-            <span className="hidden md:inline text-xs font-semibold text-slate-200 mr-1">{profile.full_name}</span>
-            <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer">
-              <LogOut className="w-3.5 h-3.5" /><span className="hidden sm:inline">Sign Out</span>
-            </button>
+        </div>
+        <ClickDraftFooter darkBg={true} />
+      </div>
+    );
+  } else {
+    // Subscription Expiry & Lockout Check
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const expDate = school?.subscription_ends_at ? new Date(school.subscription_ends_at) : null;
+    const daysPastExpiry = expDate ? Math.floor((today - expDate) / 86400000) : 0;
+    const isLocked = !isSuperAdmin && (school?.is_manually_locked || daysPastExpiry > 5);
+    const inGracePeriod = !isLocked && daysPastExpiry > 0;
+    const expiringSoon = !isLocked && !inGracePeriod && daysPastExpiry >= -7;
+
+    if (isLocked) {
+      screenContent = (
+        <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
+          <div className="flex-1 flex items-center justify-center p-4">
+            <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-rose-200 p-6 text-center space-y-4">
+              <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-lg">M²</div>
+              <h1 className="text-lg font-extrabold text-slate-900">Access Period Ended</h1>
+              <p className="text-xs text-slate-600">
+                Access for <strong>{school?.name}</strong> is paused because the <strong>{school?.subscription_plan?.replace('_', ' ')}</strong> period ended on{' '}
+                <span className="font-mono font-bold">{school?.subscription_ends_at}</span>. All laboratory records remain safely preserved.
+              </p>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1">
+                <p className="font-bold text-slate-800">Renewal / Extension Details:</p>
+                <p className="text-slate-600">• School Reg No.: <strong className="font-mono text-cyan-800">{school?.reg_number}</strong></p>
+                <p className="text-slate-600">• Payment Ref: <strong className="font-mono">{school?.school_code}</strong></p>
+                <p className="text-slate-600">• Contact Click &amp; Draft (+254 727 987 669) to renew or request an extension.</p>
+              </div>
+              <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Sign Out</button>
+            </div>
           </div>
+          <ClickDraftFooter darkBg={true} />
         </div>
-      </header>
+      );
+    } else {
+      const navItems = [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
+        { id: 'catalogue', label: 'Catalogue', icon: FlaskConical, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
+        { id: 'bookings', label: 'Bookings', icon: CalendarDays, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
+        { id: 'breakages', label: 'Breakages', icon: ShieldAlert, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
+        { id: 'procurement', label: 'Procurement', icon: ShoppingCart, roles: ['admin', 'main_tech', 'assistant_tech'] },
+        { id: 'reports', label: 'Reports', icon: BarChart3, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] },
+        { id: 'admin', label: 'School Setup', icon: Settings, roles: ['admin'] }
+      ].filter((i) => i.roles.includes(profile.role));
 
-      {(expiringSoon || inGracePeriod) && (
-        <div className={`px-4 py-2 text-xs font-semibold text-center ${inGracePeriod ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-900 border-b border-amber-200'}`}>
-          {inGracePeriod
-            ? `Grace Period Active: Subscription expired on ${school.subscription_ends_at}. System locks in ${5 - daysPastExpiry} day(s).`
-            : `Reminder: ${school.name}'s subscription expires on ${school.subscription_ends_at}.`}
+      if (isSuperAdmin) {
+        navItems.push({ id: 'owner', label: 'Owner Console', icon: Crown, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] });
+      }
+
+      screenContent = (
+        <div className="min-h-screen bg-slate-50 flex flex-col">
+          <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-cyan-900/50 px-4 py-2.5 shadow-sm">
+            <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <AtomLogo animate={false} size={32} darkBg={true} />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm sm:text-base font-extrabold text-white tracking-tight">
+                      M² <span className="text-cyan-400">|</span> Maabara Manager
+                    </span>
+                    <span className="hidden sm:inline-block text-[10px] font-bold uppercase bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 px-2 py-0.5 rounded-full">
+                      {profile.role.replace('_', ' ')}
+                    </span>
+                    {school?.subscription_plan === 'pro_bono' && (
+                      <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold uppercase bg-fuchsia-500/20 border border-fuchsia-400/30 text-fuchsia-200 px-2 py-0.5 rounded-full">
+                        <Award className="w-3 h-3" /> Pro Bono
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-300 truncate">
+                    {school?.name} <span className="font-mono text-cyan-300">({school?.reg_number})</span>
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <InstallPwaButton darkBg={true} />
+                <span className="hidden md:inline text-xs font-semibold text-slate-200 mr-1">{profile.full_name}</span>
+                <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer">
+                  <LogOut className="w-3.5 h-3.5" /><span className="hidden sm:inline">Sign Out</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {(expiringSoon || inGracePeriod) && (
+            <div className={`px-4 py-2 text-xs font-semibold text-center ${inGracePeriod ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-900 border-b border-amber-200'}`}>
+              {inGracePeriod
+                ? `Grace Period Active: ${school.subscription_plan.replace('_', ' ')} access ended on ${school.subscription_ends_at}. System locks in ${5 - daysPastExpiry} day(s).`
+                : `Reminder: ${school.name}'s ${school.subscription_plan.replace('_', ' ')} access ends on ${school.subscription_ends_at}.`}
+            </div>
+          )}
+
+          <nav className="bg-white border-b border-slate-200 px-4 overflow-x-auto">
+            <div className="max-w-7xl mx-auto flex gap-1 py-1.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setTab(item.id)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                      tab === item.id ? 'bg-slate-900 text-cyan-300 shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />{item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+            {tab === 'dashboard' && <DashboardTab ctx={ctx} onNavigate={setTab} />}
+            {tab === 'catalogue' && <CatalogueTab ctx={ctx} />}
+            {tab === 'bookings' && <BookingsTab ctx={ctx} />}
+            {tab === 'breakages' && <BreakagesTab ctx={ctx} />}
+            {tab === 'procurement' && <ProcurementTab ctx={ctx} />}
+            {tab === 'reports' && <ReportsTab ctx={ctx} />}
+            {tab === 'admin' && <AdminSettingsTab ctx={ctx} />}
+            {tab === 'owner' && isSuperAdmin && <OwnerPortalTab ctx={ctx} />}
+          </main>
+
+          <ClickDraftFooter />
         </div>
-      )}
+      );
+    }
+  }
 
-      <nav className="bg-white border-b border-slate-200 px-4 overflow-x-auto">
-        <div className="max-w-7xl mx-auto flex gap-1 py-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                  tab === item.id ? 'bg-slate-900 text-cyan-300 shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />{item.label}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
-        {tab === 'dashboard' && <DashboardTab ctx={ctx} onNavigate={setTab} />}
-        {tab === 'catalogue' && <CatalogueTab ctx={ctx} />}
-        {tab === 'bookings' && <BookingsTab ctx={ctx} />}
-        {tab === 'breakages' && <BreakagesTab ctx={ctx} />}
-        {tab === 'procurement' && <ProcurementTab ctx={ctx} />}
-        {tab === 'reports' && <ReportsTab ctx={ctx} />}
-        {tab === 'admin' && <AdminSettingsTab ctx={ctx} />}
-      </main>
-
+  return (
+    <>
+      {screenContent}
       {toast && (
-        <div className={`fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg text-white ${toast.type === 'error' ? 'bg-rose-600' : 'bg-cyan-700'}`}>
+        <div className={`fixed bottom-4 right-4 z-[100] px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg text-white ${toast.type === 'error' ? 'bg-rose-600' : 'bg-cyan-700'}`}>
           {toast.message}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <MainApp />
   </React.StrictMode>
 );
