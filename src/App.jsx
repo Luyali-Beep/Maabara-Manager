@@ -15,7 +15,7 @@ import {
 import './index.css';
 
 // ============================================================================
-// 1. SUPABASE CONNECTION (Owner verified 100% server-side via SQL RPC)
+// 1. SUPABASE CONNECTION
 // ============================================================================
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || 'https://stvahbcenqelwkialowz.supabase.co';
@@ -60,26 +60,45 @@ class AppErrorBoundary extends Component {
 }
 
 // ============================================================================
-// 3. HELPERS: SYSTEM ID GENERATION, PDF RECEIPTS, REPORTS, CSV & EXPIRY
+// 3. HELPERS: SCHOOL CODES, STAFF IDS, PDF, CSV & EXPIRY
 // ============================================================================
-function toSystemEmail(loginIdOrEmail) {
-  const clean = String(loginIdOrEmail || '').trim().toLowerCase();
-  if (!clean) return '';
-  return clean.includes('@') ? clean : `${clean}@school.m2`;
-}
-
-function generateSchoolLoginId(schoolName) {
+function generateSchoolCode(schoolName) {
   const prefix = String(schoolName || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4) || 'SCH';
   const num = Math.floor(1000 + Math.random() * 9000);
   return `${prefix}-${num}`;
+}
+
+function generateNextStaffId(staffList, role) {
+  const prefix =
+    role === 'admin' ? 'ADM'
+    : role === 'main_tech' ? 'MT'
+    : role === 'assistant_tech' ? 'AT'
+    : 'TCH';
+  let maxNum = 0;
+  staffList.forEach((s) => {
+    const sid = String(s.staff_id || '').toUpperCase();
+    if (sid.startsWith(`${prefix}-`)) {
+      const n = parseInt(sid.split('-')[1], 10);
+      if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+    }
+  });
+  return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+function buildStaffAuthEmail(schoolCode, staffId) {
+  const sc = String(schoolCode || '').trim().toLowerCase();
+  const sid = String(staffId || '').trim().toLowerCase();
+  if (sid.includes('@')) return sid;
+  if (!sc) return `${sid}@school.m2`;
+  if (sid.startsWith(`${sc}-`)) return `${sid}@school.m2`;
+  return `${sc}-${sid}@school.m2`;
 }
 
 function getExpiryTier(expiryDate) {
   if (!expiryDate) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const exp = new Date(expiryDate);
-  const diffDays = Math.ceil((exp - today) / 86400000);
+  const diffDays = Math.ceil((new Date(expiryDate) - today) / 86400000);
   if (diffDays <= 0) return { key: 'expired', label: 'Expired', color: 'bg-rose-100 text-rose-800 border-rose-200' };
   if (diffDays <= 183) return { key: '6m', label: '< 6 Months', color: 'bg-orange-100 text-orange-800 border-orange-200' };
   if (diffDays <= 365) return { key: '12m', label: '< 1 Year', color: 'bg-amber-100 text-amber-800 border-amber-200' };
@@ -99,8 +118,6 @@ function addDaysToDateStr(baseDateStr, days) {
 
 function downloadSurchargeSlipPdf({ school, record, itemName }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'portrait' });
-  const schoolName = school?.name || 'Maabara Manager School';
-
   doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, 148, 28, 'F');
   doc.setFillColor(8, 145, 178);
@@ -108,7 +125,7 @@ function downloadSurchargeSlipPdf({ school, record, itemName }) {
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text(schoolName.toUpperCase(), 74, 12, { align: 'center' });
+  doc.text((school?.name || 'Maabara Manager School').toUpperCase(), 74, 12, { align: 'center' });
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.text(school?.motto_or_address || 'Science Department — Official Breakage Surcharge Slip', 74, 18.5, { align: 'center' });
@@ -159,11 +176,7 @@ function downloadSurchargeSlipPdf({ school, record, itemName }) {
 }
 
 function downloadReportPdf({ school, title, subtitle, columns, rows, filename }) {
-  const doc = new jsPDF({
-    orientation: columns.length > 6 ? 'landscape' : 'portrait',
-    unit: 'mm',
-    format: 'a4'
-  });
+  const doc = new jsPDF({ orientation: columns.length > 6 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, pageWidth, 24, 'F');
@@ -172,7 +185,7 @@ function downloadReportPdf({ school, title, subtitle, columns, rows, filename })
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text(`${school?.name || 'Maabara Manager'} (${school?.reg_number || school?.school_code || ''})`, 14, 11);
+  doc.text(`${school?.name || 'Maabara Manager'} (${school?.school_code || school?.reg_number || ''})`, 14, 11);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text(`${title}  |  Generated: ${new Date().toLocaleString()}`, 14, 18);
@@ -206,58 +219,43 @@ function downloadCsv({ columns, rows, filename }) {
 }
 
 // ============================================================================
-// 4. BRANDING, LEGAL MODALS & SUBTLE FOOTER
+// 4. BRANDING, LEGAL MODALS & FOOTER
 // ============================================================================
 function AtomLogo({ animate = true, size = 34, darkBg = false }) {
-  const stroke1 = darkBg ? '#22d3ee' : '#0891b2';
-  const stroke2 = darkBg ? '#818cf8' : '#1e3a8a';
-  const stroke3 = darkBg ? '#34d399' : '#0e7490';
+  const s1 = darkBg ? '#22d3ee' : '#0891b2';
+  const s2 = darkBg ? '#818cf8' : '#1e3a8a';
+  const s3 = darkBg ? '#34d399' : '#0e7490';
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" className="shrink-0" aria-hidden="true">
       <circle cx="32" cy="32" r="4.5" fill={darkBg ? '#22d3ee' : '#1e3a8a'} />
       <g className={animate ? 'animate-orbit-slow' : 'hover:animate-spin'}>
-        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(30 32 32)" stroke={stroke1} strokeWidth="2.2" />
+        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(30 32 32)" stroke={s1} strokeWidth="2.2" />
         <circle cx="52.5" cy="44" r="2.8" fill={darkBg ? '#f472b6' : '#0891b2'} />
       </g>
       <g className={animate ? 'animate-orbit-reverse' : ''}>
-        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(-30 32 32)" stroke={stroke2} strokeWidth="2.2" />
+        <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(-30 32 32)" stroke={s2} strokeWidth="2.2" />
         <circle cx="11.5" cy="44" r="2.8" fill={darkBg ? '#34d399' : '#1e3a8a'} />
       </g>
-      <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(90 32 32)" stroke={stroke3} strokeWidth="1.8" />
+      <ellipse cx="32" cy="32" rx="24" ry="9.5" transform="rotate(90 32 32)" stroke={s3} strokeWidth="1.8" />
     </svg>
   );
 }
 
 function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
-  const glassStroke = darkBg ? '#67e8f9' : '#0f172a';
-  const glassFill = darkBg ? 'rgba(15, 23, 42, 0.4)' : 'rgba(240, 249, 255, 0.85)';
+  const gs = darkBg ? '#67e8f9' : '#0f172a';
+  const gf = darkBg ? 'rgba(15, 23, 42, 0.4)' : 'rgba(240, 249, 255, 0.85)';
   return (
     <div className="flex flex-col items-center justify-center gap-3">
       <svg width={size} height={Math.round(size * 1.15)} viewBox="0 0 160 184" fill="none" aria-label="Effervescent conical flask animation">
         <defs>
-          <linearGradient id="reagentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#06b6d4" />
-            <stop offset="50%" stopColor="#3b82f6" />
-            <stop offset="100%" stopColor="#d946ef" />
-          </linearGradient>
-          <linearGradient id="foamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#f5d0fe" />
-            <stop offset="100%" stopColor="#22d3ee" />
-          </linearGradient>
-          <radialGradient id="puddleGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.65" />
-            <stop offset="60%" stopColor="#d946ef" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#06b6d4" stopOpacity="0" />
-          </radialGradient>
-          <clipPath id="flaskInterior">
-            <path d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z" />
-          </clipPath>
+          <linearGradient id="reagentGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#06b6d4" /><stop offset="50%" stopColor="#3b82f6" /><stop offset="100%" stopColor="#d946ef" /></linearGradient>
+          <linearGradient id="foamGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#f5d0fe" /><stop offset="100%" stopColor="#22d3ee" /></linearGradient>
+          <radialGradient id="puddleGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stopColor="#22d3ee" stopOpacity="0.65" /><stop offset="60%" stopColor="#d946ef" stopOpacity="0.35" /><stop offset="100%" stopColor="#06b6d4" stopOpacity="0" /></radialGradient>
+          <clipPath id="flaskInterior"><path d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z" /></clipPath>
         </defs>
-
         <ellipse cx="80" cy="164" rx="64" ry="8.5" fill="url(#puddleGrad)" className="animate-puddle" />
         <ellipse cx="80" cy="163" rx="46" ry="3.5" fill="#67e8f9" opacity="0.28" />
         <circle cx="80" cy="116" r="54" fill={darkBg ? '#06b6d4' : '#38bdf8'} opacity={darkBg ? '0.12' : '0.15'} />
-
         <g clipPath="url(#flaskInterior)">
           <rect x="20" y="88" width="120" height="78" fill="url(#reagentGrad)" className="animate-reagent-glow" />
           <path d="M22 89 Q55 83 80 89 T138 87 L138 166 L22 166 Z" fill="#10b981" opacity="0.35" className="animate-meniscus" />
@@ -271,32 +269,18 @@ function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
           <circle cx="88" cy="132" r="2.8" fill="#ffffff" opacity="0.85" className="animate-bubble-2" />
           <circle cx="78" cy="112" r="3.4" fill="#67e8f9" className="animate-bubble-4" />
         </g>
-
         <path d="M59 47 L63 49 L63 72 L25 154" stroke="#e879f9" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" className="animate-rivulet-left" />
         <path d="M101 47 L97 49 L97 72 L135 154" stroke="#22d3ee" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" className="animate-rivulet-right" />
         <circle cx="59" cy="47" r="4" fill="#f0abfc" className="animate-bead-left" />
         <circle cx="101" cy="47" r="4" fill="#22d3ee" className="animate-bead-right" />
-
-        <g className="animate-foam-1">
-          <circle cx="65" cy="42" r="9.5" fill="url(#foamGrad)" />
-          <circle cx="80" cy="36" r="12.5" fill="#f0abfc" />
-          <circle cx="95" cy="42" r="9" fill="#67e8f9" />
-          <circle cx="58" cy="45" r="5" fill="#e879f9" />
-          <circle cx="102" cy="45" r="5" fill="#22d3ee" />
-        </g>
-        <g className="animate-foam-2">
-          <circle cx="72" cy="46" r="8" fill="#6ee7b7" opacity="0.92" />
-          <circle cx="88" cy="45" r="8.5" fill="#e879f9" opacity="0.92" />
-          <circle cx="80" cy="24" r="4" fill="#a5f3fc" opacity="0.85" />
-          <circle cx="71" cy="27" r="2.8" fill="#f5d0fe" opacity="0.8" />
-        </g>
-
-        <path d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z" stroke={glassStroke} strokeWidth="3.5" strokeLinejoin="round" fill={glassFill} fillOpacity="0.16" />
-        <rect x="57" y="42" width="46" height="6" rx="3" stroke={glassStroke} strokeWidth="2.8" fill={darkBg ? '#0f172a' : '#ffffff'} />
+        <g className="animate-foam-1"><circle cx="65" cy="42" r="9.5" fill="url(#foamGrad)" /><circle cx="80" cy="36" r="12.5" fill="#f0abfc" /><circle cx="95" cy="42" r="9" fill="#67e8f9" /><circle cx="58" cy="45" r="5" fill="#e879f9" /><circle cx="102" cy="45" r="5" fill="#22d3ee" /></g>
+        <g className="animate-foam-2"><circle cx="72" cy="46" r="8" fill="#6ee7b7" opacity="0.92" /><circle cx="88" cy="45" r="8.5" fill="#e879f9" opacity="0.92" /><circle cx="80" cy="24" r="4" fill="#a5f3fc" opacity="0.85" /><circle cx="71" cy="27" r="2.8" fill="#f5d0fe" opacity="0.8" /></g>
+        <path d="M64 46 L96 46 L96 72 L134 152 Q138 162 126 162 L34 162 Q22 162 26 152 L64 72 Z" stroke={gs} strokeWidth="3.5" strokeLinejoin="round" fill={gf} fillOpacity="0.16" />
+        <rect x="57" y="42" width="46" height="6" rx="3" stroke={gs} strokeWidth="2.8" fill={darkBg ? '#0f172a' : '#ffffff'} />
         <line x1="68" y1="82" x2="40" y2="144" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.35" />
-        <line x1="88" y1="104" x2="102" y2="104" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-        <line x1="93" y1="122" x2="110" y2="122" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-        <line x1="98" y1="140" x2="118" y2="140" stroke={glassStroke} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <line x1="88" y1="104" x2="102" y2="104" stroke={gs} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <line x1="93" y1="122" x2="110" y2="122" stroke={gs} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <line x1="98" y1="140" x2="118" y2="140" stroke={gs} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
       </svg>
       {label && <p className={`text-sm font-semibold ${darkBg ? 'text-cyan-200' : 'text-slate-700'}`}>{label}</p>}
     </div>
@@ -306,43 +290,36 @@ function EffervescentFlask({ label = '', darkBg = false, size = 160 }) {
 function LegalModal({ docType, onClose }) {
   if (!docType) return null;
   const isTerms = docType === 'terms';
-
   return (
     <div className="fixed inset-0 z-[120] bg-slate-950/75 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
         <div className="bg-slate-950 text-white px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             {isTerms ? <Scale className="w-4 h-4 text-cyan-400" /> : <FileText className="w-4 h-4 text-cyan-400" />}
-            <h3 className="text-sm font-extrabold">
-              {isTerms ? 'Terms of Service — M² | Maabara Manager' : 'Privacy Policy — M² | Maabara Manager'}
-            </h3>
+            <h3 className="text-sm font-extrabold">{isTerms ? 'Terms of Service — M² | Maabara Manager' : 'Privacy Policy — M² | Maabara Manager'}</h3>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
-
         <div className="p-5 overflow-y-auto text-xs text-slate-700 space-y-3.5 leading-relaxed">
-          <p className="text-[11px] text-slate-500">
-            Effective Date: December 2026 • Operated by <strong>Click &amp; Draft</strong> (Designed by <strong>Ian Luyali</strong>)
-          </p>
+          <p className="text-[11px] text-slate-500">Effective Date: December 2026 • Operated by <strong>Click &amp; Draft</strong> (Designed by <strong>Ian Luyali</strong>)</p>
           {isTerms ? (
             <>
               <div><h4 className="font-bold text-slate-900">1. Platform Purpose &amp; Acceptance</h4><p>M² | Maabara Manager is an institutional laboratory catalogue, practical scheduling, breakage tracking, and reporting platform provided by Click &amp; Draft. By registering a school or signing in, your institution agrees to these terms.</p></div>
-              <div><h4 className="font-bold text-slate-900">2. School Registration, Trials &amp; Approval</h4><p>All school registrations are subject to review and approval by Click &amp; Draft before activation. Approved schools may be granted a Trial Run, Pro Bono offer, or paid subscription (Monthly, Termly, or Yearly). Upon expiration of the active period and any 5-day grace window, access is automatically suspended until renewed.</p></div>
-              <div><h4 className="font-bold text-slate-900">3. Institutional Responsibility &amp; Safety</h4><p>Schools remain solely responsible for physical laboratory safety, chemical handling, expiry verification, and financial collection of student breakage surcharges. Surcharge slips generated by the app serve solely as internal school administrative records.</p></div>
-              <div><h4 className="font-bold text-slate-900">4. Account Credentials &amp; Security</h4><p>Accounts use system-generated Login IDs. School Admins are responsible for safeguarding passwords issued to Teachers and Technicians. Forgotten passwords can be reset by Click &amp; Draft upon institutional verification.</p></div>
-              <div><h4 className="font-bold text-slate-900">5. Intellectual Property &amp; Availability</h4><p>All software design, branding, and workflows remain the intellectual property of Click &amp; Draft. While reasonable efforts are made to maintain uninterrupted cloud availability, Click &amp; Draft is not liable for indirect institutional losses arising from external network or power outages.</p></div>
+              <div><h4 className="font-bold text-slate-900">2. School Registration, Trials &amp; Approval</h4><p>All school registrations are reviewed and approved by Click &amp; Draft before activation. Approved schools may be granted a Trial Run, Pro Bono offer, or paid subscription (Monthly, Termly, or Yearly). Upon expiration of the active period and any 5-day grace window, access is automatically suspended until renewed.</p></div>
+              <div><h4 className="font-bold text-slate-900">3. Institutional Responsibility &amp; Safety</h4><p>Schools remain solely responsible for physical laboratory safety, chemical handling, expiry verification, and financial collection of student breakage surcharges. Surcharge slips serve solely as internal school administrative records.</p></div>
+              <div><h4 className="font-bold text-slate-900">4. Role-Based Staff IDs &amp; Security</h4><p>Accounts use School Codes and auto-generated Staff IDs with role-restricted permissions. School Admins are solely responsible for safeguarding passwords issued to Teachers and Technicians. Forgotten passwords can be reset by Click &amp; Draft upon institutional verification.</p></div>
+              <div><h4 className="font-bold text-slate-900">5. Intellectual Property</h4><p>All software design, branding, and workflows remain the intellectual property of Click &amp; Draft.</p></div>
             </>
           ) : (
             <>
-              <div><h4 className="font-bold text-slate-900">1. Privacy-First Design (Zero Personal Email/Phone Collection)</h4><p>M² | Maabara Manager is built to minimize personal data collection. We do <strong>not</strong> require or collect staff personal email addresses or phone numbers during school registration or staff onboarding—accounts operate using system-generated Login IDs and role labels.</p></div>
-              <div><h4 className="font-bold text-slate-900">2. Student Breakage Records</h4><p>Student names and unique admission numbers entered under Breakages are recorded strictly by authorized school staff for internal apparatus accountability, bursar clearance, and surcharge receipt generation. This data belongs solely to the respective school.</p></div>
-              <div><h4 className="font-bold text-slate-900">3. Strict Tenant Isolation &amp; Storage</h4><p>Every school operates inside an isolated workspace enforced by PostgreSQL Row-Level Security (RLS). Schools cannot view, search, or modify another school’s catalogue, bookings, or breakage logs. No passwords are cached by the application.</p></div>
-              <div><h4 className="font-bold text-slate-900">4. Data Retention &amp; Deletion</h4><p>If a school’s trial or subscription expires, records are preserved safely for renewal. An institution may request permanent export or deletion of its workspace at any time by contacting Click &amp; Draft.</p></div>
-              <div><h4 className="font-bold text-slate-900">5. Data Protection Alignment &amp; Contact</h4><p>Data handling aligns with the Kenya Data Protection Act, 2019 principles of data minimization and purpose limitation. For data requests, contact <strong>luyashliz@gmail.com</strong> or <strong>+254 727 987 669</strong>.</p></div>
+              <div><h4 className="font-bold text-slate-900">1. Privacy-First Design (Zero Personal Email/Phone Collection)</h4><p>We do <strong>not</strong> collect staff personal email addresses or phone numbers during school registration or staff onboarding—accounts operate using system-generated School Codes, Staff IDs, and role labels.</p></div>
+              <div><h4 className="font-bold text-slate-900">2. Student Breakage Records</h4><p>Student names and unique admission numbers entered under Breakages are recorded strictly by authorized school staff for internal apparatus accountability, bursar clearance, and surcharge receipts. This data belongs solely to the school.</p></div>
+              <div><h4 className="font-bold text-slate-900">3. Strict Tenant Isolation</h4><p>Every school operates inside an isolated workspace enforced by PostgreSQL Row-Level Security (RLS). No passwords are cached by the application.</p></div>
+              <div><h4 className="font-bold text-slate-900">4. Data Retention &amp; Deletion</h4><p>If a subscription expires, records are preserved safely for renewal. Institutions may request export or permanent deletion by contacting Click &amp; Draft.</p></div>
+              <div><h4 className="font-bold text-slate-900">5. Data Protection &amp; Contact</h4><p>Aligned with the Kenya Data Protection Act, 2019 principles of data minimization. Contact <strong>luyashliz@gmail.com</strong> or <strong>+254 727 987 669</strong>.</p></div>
             </>
           )}
         </div>
-
         <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
           <button onClick={onClose} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer">Close</button>
         </div>
@@ -353,7 +330,6 @@ function LegalModal({ docType, onClose }) {
 
 function ClickDraftFooter({ darkBg = false }) {
   const [legalDoc, setLegalDoc] = useState(null);
-
   return (
     <>
       <footer className={`w-full py-3 px-4 border-t text-[11px] ${darkBg ? 'bg-slate-950 border-slate-800/80 text-slate-400' : 'bg-white border-slate-200 text-slate-500'}`}>
@@ -380,9 +356,7 @@ function ClickDraftFooter({ darkBg = false }) {
 
 function InstallPwaButton({ darkBg = false }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [isInstalled, setIsInstalled] = useState(() =>
-    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
-  );
+  const [isInstalled, setIsInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
 
   useEffect(() => {
     const onPrompt = (e) => { e.preventDefault(); setDeferredPrompt(e); };
@@ -396,29 +370,18 @@ function InstallPwaButton({ darkBg = false }) {
   }, []);
 
   if (isInstalled || !deferredPrompt) return null;
-
-  const handleInstall = async () => {
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') setIsInstalled(true);
-    setDeferredPrompt(null);
-  };
-
   return (
     <button
-      onClick={handleInstall}
-      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-sm active:scale-95 transition cursor-pointer ${
-        darkBg ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400' : 'bg-cyan-600 text-white hover:bg-cyan-700'
-      }`}
+      onClick={async () => { deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; if (outcome === 'accepted') setIsInstalled(true); setDeferredPrompt(null); }}
+      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shadow-sm active:scale-95 transition cursor-pointer ${darkBg ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400' : 'bg-cyan-600 text-white hover:bg-cyan-700'}`}
     >
-      <Download className="h-3.5 w-3.5" />
-      <span>Install App</span>
+      <Download className="h-3.5 w-3.5" /><span>Install App</span>
     </button>
   );
 }
 
 // ============================================================================
-// 5. FULL-SCREEN SCIENTIFIC LANDING & PRIVACY-FIRST AUTH SCREEN
+// 5. LANDING & ROLE-BASED AUTH SCREEN (SEARCHABLE SCHOOL + STAFF ID)
 // ============================================================================
 function AuthScreen({ ctx }) {
   const { isOnboardingRef, setSession, setProfile, setSchool, refreshAll, notify } = ctx;
@@ -426,15 +389,41 @@ function AuthScreen({ ctx }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const [loginIdentifier, setLoginIdentifier] = useState('');
+  // Searchable School Picker
+  const [schoolQuery, setSchoolQuery] = useState('');
+  const [schoolMatches, setSchoolMatches] = useState([]);
+  const [selectedSchool, setSelectedSchool] = useState(null);
+  const [searchingSchools, setSearchingSchools] = useState(false);
+
+  const [staffIdInput, setStaffIdInput] = useState('');
   const [password, setPassword] = useState('');
+
+  // Register School State
   const [schoolName, setSchoolName] = useState('');
   const [regPass, setRegPass] = useState('');
+
+  useEffect(() => {
+    const q = schoolQuery.trim();
+    if (q.length < 2 || selectedSchool) {
+      setSchoolMatches([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingSchools(true);
+      const { data } = await supabase.rpc('search_schools_for_login', { p_query: q });
+      setSchoolMatches(data || []);
+      setSearchingSchools(false);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [schoolQuery, selectedSchool]);
 
   const switchMode = (newMode) => {
     setMode(newMode);
     setError('');
-    setLoginIdentifier('');
+    setSchoolQuery('');
+    setSchoolMatches([]);
+    setSelectedSchool(null);
+    setStaffIdInput('');
     setPassword('');
     setSchoolName('');
     setRegPass('');
@@ -445,15 +434,38 @@ function AuthScreen({ ctx }) {
     setBusy(true);
     setError('');
     try {
-      const resolvedEmail = toSystemEmail(loginIdentifier);
-      const { error: signErr } = await supabase.auth.signInWithPassword({ email: resolvedEmail, password });
+      const cleanId = staffIdInput.trim();
+      let loginEmail = '';
+
+      if (cleanId.includes('@')) {
+        loginEmail = cleanId.toLowerCase();
+      } else {
+        if (!selectedSchool) {
+          throw new Error('Please search and select your School Name / Code first.');
+        }
+        loginEmail = buildStaffAuthEmail(selectedSchool.school_code, cleanId);
+      }
+
+      let { error: signErr } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
+
+      // Backwards-compatibility fallback for schools created before ADM-001 separation
+      if (signErr && selectedSchool && !cleanId.includes('@')) {
+        const legacyEmail = `${selectedSchool.school_code.toLowerCase()}@school.m2`;
+        if (legacyEmail !== loginEmail) {
+          const retry = await supabase.auth.signInWithPassword({ email: legacyEmail, password });
+          if (!retry.error) signErr = null;
+        }
+      }
+
       if (signErr) throw signErr;
-      setLoginIdentifier('');
+      setStaffIdInput('');
       setPassword('');
+      setSelectedSchool(null);
+      setSchoolQuery('');
       await refreshAll();
       notify('Signed in!');
     } catch (err) {
-      setError(err.message === 'Invalid login credentials' ? 'Invalid Login ID or password.' : err.message);
+      setError(err.message === 'Invalid login credentials' ? 'Invalid School, Staff ID, or Password.' : err.message);
     } finally {
       setBusy(false);
     }
@@ -465,8 +477,9 @@ function AuthScreen({ ctx }) {
     setError('');
     isOnboardingRef.current = true;
     try {
-      const generatedLoginId = generateSchoolLoginId(schoolName);
-      const sysEmail = toSystemEmail(generatedLoginId);
+      const generatedSchoolCode = generateSchoolCode(schoolName);
+      const adminStaffId = 'ADM-001';
+      const sysEmail = buildStaffAuthEmail(generatedSchoolCode, adminStaffId);
 
       const { data: authData, error: signUpErr } = await supabase.auth.signUp({ email: sysEmail, password: regPass });
       if (signUpErr) throw signUpErr;
@@ -474,7 +487,8 @@ function AuthScreen({ ctx }) {
 
       const { data: regData, error: rpcErr } = await supabase.rpc('onboard_school', {
         p_school_name: schoolName.trim(),
-        p_login_id: generatedLoginId,
+        p_school_code: generatedSchoolCode,
+        p_staff_id: adminStaffId,
         p_sys_email: sysEmail
       });
       if (rpcErr) {
@@ -488,7 +502,8 @@ function AuthScreen({ ctx }) {
           id: authData.user.id,
           school_id: regData.school_id,
           full_name: 'School Administrator',
-          login_id: generatedLoginId,
+          staff_id: adminStaffId,
+          login_id: `${generatedSchoolCode}-${adminStaffId}`,
           email: sysEmail,
           role: 'admin',
           is_super_admin: false
@@ -496,7 +511,7 @@ function AuthScreen({ ctx }) {
         setSchool({
           id: regData.school_id,
           reg_number: regData.reg_number,
-          school_code: regData.school_code,
+          school_code: regData.school_code || generatedSchoolCode,
           name: regData.school_name,
           approval_status: regData.approval_status || 'pending_approval',
           subscription_plan: 'trial'
@@ -507,7 +522,7 @@ function AuthScreen({ ctx }) {
       setRegPass('');
       isOnboardingRef.current = false;
       await refreshAll();
-      notify(`Registered! Your Login ID is ${generatedLoginId}`);
+      notify(`Registered! School Code: ${generatedSchoolCode} | Admin ID: ADM-001`);
     } catch (err) {
       isOnboardingRef.current = false;
       setError(err.message);
@@ -541,13 +556,13 @@ function AuthScreen({ ctx }) {
               </span>
               <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight text-white">Precision Control for Every Bench, Reagent &amp; Practical.</h2>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Manage shared multi-room catalogues, clash-free lab schedules with smart 40-minute reset buffers, FEFO chemical expiry alerts, and student breakage surcharge receipts—with zero personal email collection.
+                Manage shared multi-room catalogues, clash-free lab schedules with smart 40-minute reset buffers, FEFO chemical expiry alerts, and student breakage surcharge receipts—with role-restricted staff IDs.
               </p>
               <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <div className="rounded-xl bg-white/5 border border-white/10 p-3"><p className="text-xs font-bold text-cyan-300">Smart Buffers</p><p className="text-[11px] text-slate-300 mt-0.5">40m prep lock for practicals; 0m for study visits.</p></div>
                 <div className="rounded-xl bg-white/5 border border-white/10 p-3"><p className="text-xs font-bold text-fuchsia-300">Expiry Watch</p><p className="text-[11px] text-slate-300 mt-0.5">1-year, 6-month &amp; expired batch alerts.</p></div>
-                <div className="rounded-xl bg-white/5 border border-white/10 p-3"><p className="text-xs font-bold text-emerald-300">Surcharge Slips</p><p className="text-[11px] text-slate-300 mt-0.5">Track admission numbers, waivers &amp; PDF receipts.</p></div>
-                <div className="rounded-xl bg-white/5 border border-white/10 p-3"><p className="text-xs font-bold text-sky-300">Privacy First</p><p className="text-[11px] text-slate-300 mt-0.5">System-generated Login IDs; strict school isolation.</p></div>
+                <div className="rounded-xl bg-white/5 border border-white/10 p-3"><p className="text-xs font-bold text-emerald-300">Role Privileges</p><p className="text-[11px] text-slate-300 mt-0.5">Separate Admin, Main Tech, Asst. Tech &amp; Teacher access.</p></div>
+                <div className="rounded-xl bg-white/5 border border-white/10 p-3"><p className="text-xs font-bold text-sky-300">Privacy First</p><p className="text-[11px] text-slate-300 mt-0.5">Zero personal emails; school-coded Staff IDs.</p></div>
               </div>
             </div>
             <div className="md:col-span-5 flex justify-center"><EffervescentFlask darkBg={true} size={185} /></div>
@@ -565,27 +580,66 @@ function AuthScreen({ ctx }) {
               <h3 className="text-xl font-extrabold text-slate-900">{mode === 'login' ? 'Sign In to Your School Lab' : 'Register Your School'}</h3>
               <p className="text-xs text-slate-500 mt-1">
                 {mode === 'login'
-                  ? 'Enter your system Login ID and password. Credentials are never cached.'
-                  : 'No personal email or phone required—a unique Login ID & Reg No. will be generated.'}
+                  ? 'Select your school by name/code, then enter your unique Staff ID & password.'
+                  : 'Zero personal info required—generates your School Code & Admin ID (ADM-001).'}
               </p>
             </div>
 
             <div className="flex rounded-xl bg-slate-100 p-1 mb-5 gap-1">
-              <button type="button" onClick={() => switchMode('login')} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${mode === 'login' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
-                <KeyRound className="w-3.5 h-3.5" /> Staff Login
-              </button>
-              <button type="button" onClick={() => switchMode('onboard')} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${mode === 'onboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
-                <Building2 className="w-3.5 h-3.5" /> Register School
-              </button>
+              <button type="button" onClick={() => switchMode('login')} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${mode === 'login' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}><KeyRound className="w-3.5 h-3.5" /> Staff Login</button>
+              <button type="button" onClick={() => switchMode('onboard')} className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold rounded-lg transition cursor-pointer ${mode === 'onboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}><Building2 className="w-3.5 h-3.5" /> Register School</button>
             </div>
 
             {error && <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">{error}</div>}
 
             {mode === 'login' ? (
               <form onSubmit={handleLogin} autoComplete="off" className="space-y-4">
+                {/* Searchable School Code / Name Selector */}
+                <div className="relative">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">School Name or Code</label>
+                  {selectedSchool ? (
+                    <div className="flex items-center justify-between rounded-xl border border-cyan-500 bg-cyan-50 px-3.5 py-2.5 text-xs">
+                      <div>
+                        <strong className="text-slate-900 block">{selectedSchool.name}</strong>
+                        <span className="font-mono text-cyan-800 font-semibold">Code: {selectedSchool.school_code}</span>
+                      </div>
+                      <button type="button" onClick={() => { setSelectedSchool(null); setSchoolQuery(''); }} className="text-cyan-800 font-semibold underline cursor-pointer">Change</button>
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        name="m2_school_search"
+                        autoComplete="off"
+                        value={schoolQuery}
+                        onChange={(e) => setSchoolQuery(e.target.value)}
+                        placeholder="Type 2+ letters of school name or code..."
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none"
+                      />
+                      {(schoolMatches.length > 0 || searchingSchools) && (
+                        <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                          {searchingSchools ? (
+                            <p className="p-3 text-xs text-slate-500">Searching schools...</p>
+                          ) : schoolMatches.map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => { setSelectedSchool(s); setSchoolQuery(s.name); setSchoolMatches([]); }}
+                              className="w-full text-left px-3.5 py-2.5 hover:bg-cyan-50 border-b border-slate-100 last:border-none flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <span className="text-xs font-semibold text-slate-900 truncate">{s.name}</span>
+                              <span className="text-[11px] font-mono bg-slate-100 text-cyan-800 px-2 py-0.5 rounded shrink-0">{s.school_code}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">System Login ID</label>
-                  <input type="text" name="m2_login_id" autoComplete="off" required value={loginIdentifier} onChange={(e) => setLoginIdentifier(e.target.value)} placeholder="e.g. NTHS-4821" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none" />
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Staff ID</label>
+                  <input type="text" name="m2_staff_id" autoComplete="off" required value={staffIdInput} onChange={(e) => setStaffIdInput(e.target.value)} placeholder="e.g. ADM-001, MT-001, TCH-001" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-cyan-600 focus:outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
@@ -598,15 +652,9 @@ function AuthScreen({ ctx }) {
               </form>
             ) : (
               <form onSubmit={handleOnboard} autoComplete="off" className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label>
-                  <input name="m2_reg_school" autoComplete="off" required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Create School Admin Password *</label>
-                  <input type="password" name="m2_reg_pass" autoComplete="new-password" required minLength={6} value={regPass} onChange={(e) => setRegPass(e.target.value)} placeholder="Min 6 characters" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
-                </div>
-                <p className="text-[11px] text-slate-500 leading-relaxed">Zero personal info collected. Your unique <strong>System Login ID</strong>, <strong>Reg No.</strong>, and default labs are generated automatically and sent for owner approval.</p>
+                <div><label className="block text-xs font-semibold text-slate-700 mb-1">School Name *</label><input name="m2_reg_school" autoComplete="off" required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Nakuru Teachers High School" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" /></div>
+                <div><label className="block text-xs font-semibold text-slate-700 mb-1">Create School Admin Password *</label><input type="password" name="m2_reg_pass" autoComplete="new-password" required minLength={6} value={regPass} onChange={(e) => setRegPass(e.target.value)} placeholder="Min 6 characters" className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" /></div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">Zero personal info collected. Generates your unique <strong>School Code</strong>, Admin Staff ID (<strong>ADM-001</strong>), and <strong>Reg No.</strong> for owner approval.</p>
                 <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-cyan-700 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition cursor-pointer shadow-md">
                   {busy ? 'Generating School Workspace...' : 'Submit School Registration'}
                 </button>
@@ -621,7 +669,7 @@ function AuthScreen({ ctx }) {
 }
 
 // ============================================================================
-// 6. OWNER / SUPER ADMIN CONSOLE (APPROVALS, TRIALS, PRO BONO & PASSWORD RESETS)
+// 6. OWNER CONSOLE
 // ============================================================================
 function OwnerPortalTab({ ctx }) {
   const { notify } = ctx;
@@ -650,9 +698,8 @@ function OwnerPortalTab({ ctx }) {
     try {
       const [schRes, profRes] = await Promise.all([
         supabase.from('schools').select('*').order('created_at', { ascending: false }),
-        supabase.from('profiles').select('id, school_id, full_name, login_id, email, role')
+        supabase.from('profiles').select('id, school_id, full_name, staff_id, login_id, email, role')
       ]);
-
       if (schRes.error) throw schRes.error;
       const profilesData = profRes.data || [];
       setAllProfiles(profilesData);
@@ -660,20 +707,9 @@ function OwnerPortalTab({ ctx }) {
       const merged = (schRes.data || []).map((s) => {
         const schoolAccounts = profilesData.filter((p) => p.school_id === s.id);
         const adm = schoolAccounts.find((p) => p.role === 'admin') || schoolAccounts[0];
-        return {
-          ...s,
-          admin_id: adm?.id || null,
-          admin_login_id: adm?.login_id || adm?.email || '-',
-          accounts_count: schoolAccounts.length
-        };
+        return { ...s, admin_id: adm?.id || null, admin_staff_id: adm?.staff_id || 'ADM-001', accounts_count: schoolAccounts.length };
       });
-
-      merged.sort((a, b) => {
-        if (a.approval_status === 'pending_approval' && b.approval_status !== 'pending_approval') return -1;
-        if (b.approval_status === 'pending_approval' && a.approval_status !== 'pending_approval') return 1;
-        return new Date(b.created_at) - new Date(a.created_at);
-      });
-
+      merged.sort((a, b) => (a.approval_status === 'pending_approval' ? -1 : b.approval_status === 'pending_approval' ? 1 : new Date(b.created_at) - new Date(a.created_at)));
       setSchoolsList(merged);
     } catch (err) {
       setFetchError(err.message);
@@ -683,9 +719,7 @@ function OwnerPortalTab({ ctx }) {
     }
   }, [notify]);
 
-  useEffect(() => {
-    loadSchools();
-  }, [loadSchools]);
+  useEffect(() => { loadSchools(); }, [loadSchools]);
 
   const counts = useMemo(() => ({
     pending: schoolsList.filter((s) => s.approval_status === 'pending_approval').length,
@@ -698,38 +732,13 @@ function OwnerPortalTab({ ctx }) {
     const q = search.trim().toLowerCase();
     return schoolsList
       .filter((s) => filterStatus === 'all' || s.approval_status === filterStatus || s.subscription_plan === filterStatus)
-      .filter((s) => !q || (s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q) || (s.admin_login_id || '').toLowerCase().includes(q));
+      .filter((s) => !q || (s.name || '').toLowerCase().includes(q) || (s.reg_number || '').toLowerCase().includes(q) || (s.school_code || '').toLowerCase().includes(q));
   }, [schoolsList, search, filterStatus]);
-
-  const openManage = (s) => {
-    setEditingSchool(s);
-    setApprovalStatus(s.approval_status === 'pending_approval' ? 'approved' : (s.approval_status || 'approved'));
-    setPlan(s.subscription_plan || 'trial');
-    setEndsAt(s.subscription_ends_at || addDaysToDateStr(null, 14));
-    setLocked(Boolean(s.is_manually_locked));
-  };
-
-  const openResetModal = (s) => {
-    const accounts = allProfiles.filter((p) => p.school_id === s.id);
-    const defaultUser = accounts.find((p) => p.role === 'admin') || accounts[0];
-    setResetSchool(s);
-    setResetUserId(defaultUser?.id || '');
-    setNewResetPass('');
-  };
 
   const saveSchoolControl = async (e) => {
     e.preventDefault();
     setSaving(true);
-    const { error } = await supabase
-      .from('schools')
-      .update({
-        approval_status: approvalStatus,
-        subscription_plan: plan,
-        subscription_ends_at: endsAt,
-        is_manually_locked: locked
-      })
-      .eq('id', editingSchool.id);
-
+    const { error } = await supabase.from('schools').update({ approval_status: approvalStatus, subscription_plan: plan, subscription_ends_at: endsAt, is_manually_locked: locked }).eq('id', editingSchool.id);
     setSaving(false);
     if (error) return notify(error.message, 'error');
     setEditingSchool(null);
@@ -739,19 +748,16 @@ function OwnerPortalTab({ ctx }) {
 
   const executePasswordReset = async (e) => {
     e.preventDefault();
-    if (!resetUserId) return notify('No account selected for this school', 'error');
+    if (!resetUserId) return notify('No account selected', 'error');
     setResetting(true);
     try {
-      const { data, error } = await supabase.functions.invoke('owner-reset-password', {
-        body: { target_user_id: resetUserId, new_password: newResetPass }
-      });
-      if (error) throw new Error(error.message || 'Failed to invoke password reset function');
+      const { data, error } = await supabase.functions.invoke('owner-reset-password', { body: { target_user_id: resetUserId, new_password: newResetPass } });
+      if (error) throw new Error(error.message || 'Failed to invoke reset function');
       if (data?.error) throw new Error(data.error);
-
-      const resetAcc = allProfiles.find((p) => p.id === resetUserId);
+      const acc = allProfiles.find((p) => p.id === resetUserId);
       setResetSchool(null);
       setNewResetPass('');
-      notify(`Password updated for ${resetAcc?.login_id || resetSchool.name}!`);
+      notify(`Password updated for ${acc?.staff_id || resetSchool.name}!`);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -763,22 +769,14 @@ function OwnerPortalTab({ ctx }) {
     <div className="space-y-6">
       <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-cyan-950 text-white rounded-2xl p-5 shadow-md flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase text-cyan-300 mb-1">
-            <Crown className="w-3.5 h-3.5" /> Click &amp; Draft Owner Console
-          </div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase text-cyan-300 mb-1"><Crown className="w-3.5 h-3.5" /> Click &amp; Draft Owner Console</div>
           <h2 className="text-lg font-extrabold">School Approvals, Trials, Pro Bono &amp; Password Resets</h2>
-          <p className="text-xs text-slate-300">Approve schools, assign trial or pro bono days, lock/unlock tenants, and reset forgotten passwords.</p>
+          <p className="text-xs text-slate-300">Review schools, assign trials or pro bono periods, lock/unlock tenants, and reset forgotten passwords.</p>
         </div>
-        <button onClick={loadSchools} className="rounded-xl bg-cyan-500 text-slate-950 px-3.5 py-2 text-xs font-bold hover:bg-cyan-400 cursor-pointer">
-          Refresh List
-        </button>
+        <button onClick={loadSchools} className="rounded-xl bg-cyan-500 text-slate-950 px-3.5 py-2 text-xs font-bold hover:bg-cyan-400 cursor-pointer">Refresh List</button>
       </div>
 
-      {fetchError && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800">
-          <strong>Error loading schools:</strong> {fetchError}
-        </div>
-      )}
+      {fetchError && <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-800"><strong>Error loading schools:</strong> {fetchError}</div>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 shadow-sm"><p className="text-xs font-semibold text-slate-500">Pending Approval</p><p className="text-2xl font-extrabold text-slate-900 mt-1">{counts.pending}</p></div>
@@ -788,55 +786,28 @@ function OwnerPortalTab({ ctx }) {
       </div>
 
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search school name, Reg No. (M2-...), or Login ID..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm" />
-        </div>
-        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white">
-          <option value="all">All Schools ({schoolsList.length})</option>
-          <option value="pending_approval">Pending Approval</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-          <option value="trial">Plan: Trial</option>
-          <option value="pro_bono">Plan: Pro Bono</option>
-        </select>
+        <div className="relative flex-1"><Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search school name, Reg No. (M2-...), or School Code..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"><option value="all">All Schools ({schoolsList.length})</option><option value="pending_approval">Pending Approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="trial">Plan: Trial</option><option value="pro_bono">Plan: Pro Bono</option></select>
       </div>
 
-      {loadingList ? (
-        <div className="bg-white rounded-2xl border border-slate-200"><EffervescentFlask label="Loading registered schools..." size={115} /></div>
-      ) : (
+      {loadingList ? <div className="bg-white rounded-2xl border border-slate-200"><EffervescentFlask label="Loading registered schools..." size={115} /></div> : (
         <div className="space-y-3">
-          {filtered.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No schools registered yet.</div>
-          ) : filtered.map((s) => (
+          {filtered.length === 0 ? <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No schools registered yet.</div> : filtered.map((s) => (
             <div key={s.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] font-mono font-bold bg-slate-900 text-cyan-300 px-2.5 py-0.5 rounded-md">{s.reg_number || 'NO-REG'}</span>
-                  <span className="text-[11px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">Login ID: {s.admin_login_id}</span>
-                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                    s.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-800'
-                    : s.approval_status === 'rejected' ? 'bg-rose-100 text-rose-800'
-                    : 'bg-amber-100 text-amber-800'
-                  }`}>{(s.approval_status || 'pending_approval').replace('_', ' ')}</span>
-                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                    s.subscription_plan === 'pro_bono' ? 'bg-fuchsia-100 text-fuchsia-800'
-                    : s.subscription_plan === 'trial' ? 'bg-cyan-100 text-cyan-800'
-                    : 'bg-blue-100 text-blue-800'
-                  }`}>{(s.subscription_plan || 'trial').replace('_', ' ')}</span>
+                  <span className="text-[11px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">Code: {s.school_code || '-'}</span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${s.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-800' : s.approval_status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>{String(s.approval_status || 'pending_approval').replace('_', ' ')}</span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${s.subscription_plan === 'pro_bono' ? 'bg-fuchsia-100 text-fuchsia-800' : s.subscription_plan === 'trial' ? 'bg-cyan-100 text-cyan-800' : 'bg-blue-100 text-blue-800'}`}>{String(s.subscription_plan || 'trial').replace('_', ' ')}</span>
                   {s.is_manually_locked && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white">Locked</span>}
                 </div>
                 <h3 className="text-base font-bold text-slate-900 mt-1.5">{s.name}</h3>
-                <p className="text-xs text-slate-600">Accounts: <strong>{s.accounts_count}</strong> • Ends: <span className="font-mono font-semibold">{s.subscription_ends_at || '-'}</span></p>
+                <p className="text-xs text-slate-600">Staff Accounts: <strong>{s.accounts_count}</strong> • Ends: <span className="font-mono font-semibold">{s.subscription_ends_at || '-'}</span></p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button onClick={() => openResetModal(s)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 px-3 py-2 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-600" /> Reset Password
-                </button>
-                <button onClick={() => openManage(s)} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-semibold hover:bg-slate-800 cursor-pointer">
-                  <ShieldCheck className="w-4 h-4 text-cyan-400" />
-                  {s.approval_status === 'pending_approval' ? 'Review & Approve' : 'Manage Access'}
-                </button>
+                <button onClick={() => { const accs = allProfiles.filter((p) => p.school_id === s.id); setResetSchool(s); setResetUserId((accs.find((p) => p.role === 'admin') || accs[0])?.id || ''); setNewResetPass(''); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 px-3 py-2 text-xs font-semibold hover:bg-slate-50 cursor-pointer"><KeyRound className="w-3.5 h-3.5 text-amber-600" /> Reset Password</button>
+                <button onClick={() => { setEditingSchool(s); setApprovalStatus(s.approval_status === 'pending_approval' ? 'approved' : (s.approval_status || 'approved')); setPlan(s.subscription_plan || 'trial'); setEndsAt(s.subscription_ends_at || addDaysToDateStr(null, 14)); setLocked(Boolean(s.is_manually_locked)); }} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-semibold hover:bg-slate-800 cursor-pointer"><ShieldCheck className="w-4 h-4 text-cyan-400" />{s.approval_status === 'pending_approval' ? 'Review & Approve' : 'Manage Access'}</button>
               </div>
             </div>
           ))}
@@ -846,53 +817,22 @@ function OwnerPortalTab({ ctx }) {
       {editingSchool && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={saveSchoolControl} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
-            <div>
-              <span className="text-[11px] font-mono bg-slate-100 px-2 py-0.5 rounded">{editingSchool.reg_number}</span>
-              <h3 className="text-base font-bold text-slate-900 mt-1">Manage: {editingSchool.name}</h3>
-              <p className="text-xs text-slate-500 font-mono">Admin Login ID: {editingSchool.admin_login_id}</p>
-            </div>
+            <div><span className="text-[11px] font-mono bg-slate-100 px-2 py-0.5 rounded">{editingSchool.reg_number}</span><h3 className="text-base font-bold text-slate-900 mt-1">Manage: {editingSchool.name}</h3><p className="text-xs text-slate-500 font-mono">School Code: {editingSchool.school_code}</p></div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Registration Status</label>
-                <select value={approvalStatus} onChange={(e) => setApprovalStatus(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                  <option value="approved">Approved (Grant Access)</option>
-                  <option value="pending_approval">Pending Approval</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Access Plan</label>
-                <select value={plan} onChange={(e) => setPlan(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                  <option value="trial">Trial Run (Free)</option>
-                  <option value="pro_bono">Pro Bono Offer (Free)</option>
-                  <option value="monthly">Monthly Paid</option>
-                  <option value="termly">Termly Paid</option>
-                  <option value="yearly">Yearly Paid</option>
-                </select>
-              </div>
+              <div><label className="block text-xs font-semibold mb-1">Registration Status</label><select value={approvalStatus} onChange={(e) => setApprovalStatus(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="approved">Approved (Grant Access)</option><option value="pending_approval">Pending Approval</option><option value="rejected">Rejected</option></select></div>
+              <div><label className="block text-xs font-semibold mb-1">Access Plan</label><select value={plan} onChange={(e) => setPlan(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="trial">Trial Run (Free)</option><option value="pro_bono">Pro Bono Offer (Free)</option><option value="monthly">Monthly Paid</option><option value="termly">Termly Paid</option><option value="yearly">Yearly Paid</option></select></div>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Access End Date (Trial / Pro Bono / Subscription)</label>
+              <label className="block text-xs font-semibold mb-1">Access End Date</label>
               <input type="date" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {[{ label: '+14d Trial', days: 14 }, { label: '+30d (1 Mo)', days: 30 }, { label: '+90d (3 Mo)', days: 90 }, { label: '+120d (Term)', days: 120 }, { label: '+365d (1 Yr)', days: 365 }].map((preset) => (
-                  <button key={preset.days} type="button" onClick={() => setEndsAt(addDaysToDateStr(null, preset.days))} className="text-[11px] font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200 px-2 py-1 rounded-lg hover:bg-cyan-100 cursor-pointer">
-                    Set {preset.label}
-                  </button>
+                  <button key={preset.days} type="button" onClick={() => setEndsAt(addDaysToDateStr(null, preset.days))} className="text-[11px] font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200 px-2 py-1 rounded-lg hover:bg-cyan-100 cursor-pointer">Set {preset.label}</button>
                 ))}
               </div>
             </div>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-              <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} className="rounded" />
-              <span className="inline-flex items-center gap-1">
-                {locked ? <Lock className="w-3.5 h-3.5 text-rose-600" /> : <Unlock className="w-3.5 h-3.5 text-emerald-600" />}
-                Manually Lock School Access
-              </span>
-            </label>
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setEditingSchool(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
-              <button disabled={saving} className="px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl cursor-pointer">{saving ? 'Saving...' : 'Save Access Settings'}</button>
-            </div>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" checked={locked} onChange={(e) => setLocked(e.target.checked)} className="rounded" /><span className="inline-flex items-center gap-1">{locked ? <Lock className="w-3.5 h-3.5 text-rose-600" /> : <Unlock className="w-3.5 h-3.5 text-emerald-600" />}Manually Lock School Access</span></label>
+            <div className="flex justify-end gap-2 pt-1"><button type="button" onClick={() => setEditingSchool(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button disabled={saving} className="px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl cursor-pointer">{saving ? 'Saving...' : 'Save Access Settings'}</button></div>
           </form>
         </div>
       )}
@@ -900,28 +840,10 @@ function OwnerPortalTab({ ctx }) {
       {resetSchool && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={executePasswordReset} autoComplete="off" className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Reset Password — {resetSchool.name}</h3>
-              <p className="text-xs text-slate-500">Sets a new temporary password immediately via Edge Function (zero emails).</p>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">Select School Account</label>
-              <select required value={resetUserId} onChange={(e) => setResetUserId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono">
-                {allProfiles.filter((p) => p.school_id === resetSchool.id).map((acc) => (
-                  <option key={acc.id} value={acc.id}>{acc.login_id || acc.email} ({acc.role} — {acc.full_name})</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">New Temporary Password *</label>
-              <input type="text" autoComplete="new-password" required minLength={6} value={newResetPass} onChange={(e) => setNewResetPass(e.target.value)} placeholder="Min 6 characters" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setResetSchool(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
-              <button disabled={resetting} className="px-4 py-2 text-xs font-semibold bg-amber-600 text-white rounded-xl hover:bg-amber-700 cursor-pointer">
-                {resetting ? 'Updating...' : 'Set New Password'}
-              </button>
-            </div>
+            <div><h3 className="text-base font-bold text-slate-900">Reset Password — {resetSchool.name}</h3><p className="text-xs text-slate-500">Sets a new temporary password immediately (zero emails).</p></div>
+            <div><label className="block text-xs font-semibold mb-1">Select Account</label><select required value={resetUserId} onChange={(e) => setResetUserId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono">{allProfiles.filter((p) => p.school_id === resetSchool.id).map((acc) => <option key={acc.id} value={acc.id}>{acc.staff_id || acc.login_id} ({acc.role} — {acc.full_name})</option>)}</select></div>
+            <div><label className="block text-xs font-semibold mb-1">New Temporary Password *</label><input type="text" autoComplete="new-password" required minLength={6} value={newResetPass} onChange={(e) => setNewResetPass(e.target.value)} placeholder="Min 6 characters" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" /></div>
+            <div className="flex justify-end gap-2 pt-1"><button type="button" onClick={() => setResetSchool(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button disabled={resetting} className="px-4 py-2 text-xs font-semibold bg-amber-600 text-white rounded-xl hover:bg-amber-700 cursor-pointer">{resetting ? 'Updating...' : 'Set New Password'}</button></div>
           </form>
         </div>
       )}
@@ -936,52 +858,14 @@ function DashboardTab({ ctx, onNavigate }) {
   const { profile, catalogue, batches, bookings, breakages, techLeave, staff, labs, refreshAll, notify } = ctx;
   const todayStr = new Date().toISOString().split('T')[0];
 
-  const lowStockItems = useMemo(() =>
-    catalogue.map((item) => {
-      const total = batches.filter((b) => b.item_id === item.id).reduce(
-        (sum, b) => sum + Number(item.unit_mode === 'containers_only' ? b.containers_count : b.quantity_base), 0
-      );
-      return { ...item, total };
-    }).filter((i) => i.total <= Number(i.low_stock_threshold)),
-    [catalogue, batches]
-  );
-
-  const expiryAlerts = useMemo(() =>
-    batches.filter((b) => b.expiry_date && Number(b.quantity_base) > 0).map((b) => {
-      const tier = getExpiryTier(b.expiry_date);
-      const item = catalogue.find((c) => c.id === b.item_id);
-      return tier && item ? { ...b, tier, itemName: item.name, unit: item.base_unit } : null;
-    }).filter(Boolean),
-    [batches, catalogue]
-  );
-
-  const overdueSurcharges = useMemo(() =>
-    breakages.filter((br) => {
-      if (br.liability_status !== 'surcharged_pending') return false;
-      const dl = br.extended_due_date || br.original_due_date;
-      return dl && dl < todayStr;
-    }),
-    [breakages, todayStr]
-  );
-
-  const techAwayToday = useMemo(() =>
-    techLeave.filter((l) => l.start_date <= todayStr && l.end_date >= todayStr)
-      .map((l) => ({ ...l, techName: staff.find((s) => s.id === l.tech_id)?.full_name || 'Technician' })),
-    [techLeave, staff, todayStr]
-  );
-
-  const upcomingBookings = useMemo(() =>
-    bookings.filter((b) => b.booking_date >= todayStr && b.status !== 'rejected').slice(0, 6),
-    [bookings, todayStr]
-  );
+  const lowStockItems = useMemo(() => catalogue.map((item) => ({ ...item, total: batches.filter((b) => b.item_id === item.id).reduce((sum, b) => sum + Number(item.unit_mode === 'containers_only' ? b.containers_count : b.quantity_base), 0) })).filter((i) => i.total <= Number(i.low_stock_threshold)), [catalogue, batches]);
+  const expiryAlerts = useMemo(() => batches.filter((b) => b.expiry_date && Number(b.quantity_base) > 0).map((b) => { const tier = getExpiryTier(b.expiry_date); const item = catalogue.find((c) => c.id === b.item_id); return tier && item ? { ...b, tier, itemName: item.name, unit: item.base_unit } : null; }).filter(Boolean), [batches, catalogue]);
+  const overdueSurcharges = useMemo(() => breakages.filter((br) => br.liability_status === 'surcharged_pending' && (br.extended_due_date || br.original_due_date) && (br.extended_due_date || br.original_due_date) < todayStr), [breakages, todayStr]);
+  const techAwayToday = useMemo(() => techLeave.filter((l) => l.start_date <= todayStr && l.end_date >= todayStr).map((l) => ({ ...l, techName: staff.find((s) => s.id === l.tech_id)?.full_name || 'Technician' })), [techLeave, staff, todayStr]);
+  const upcomingBookings = useMemo(() => bookings.filter((b) => b.booking_date >= todayStr && b.status !== 'rejected').slice(0, 6), [bookings, todayStr]);
 
   const quickRequestRestock = async (item) => {
-    const { error } = await supabase.from('procurement_requests').insert({
-      school_id: profile.school_id, requested_by: profile.id, request_type: 'top_up',
-      catalogue_item_id: item.id, proposed_name: item.name, category: item.category, unit_desc: item.base_unit,
-      quantity_needed: Math.max(Number(item.low_stock_threshold) * 2, 10),
-      justification: `Auto-flagged: Current stock (${item.total} ${item.base_unit}) below threshold (${item.low_stock_threshold})`
-    });
+    const { error } = await supabase.from('procurement_requests').insert({ school_id: profile.school_id, requested_by: profile.id, request_type: 'top_up', catalogue_item_id: item.id, proposed_name: item.name, category: item.category, unit_desc: item.base_unit, quantity_needed: Math.max(Number(item.low_stock_threshold) * 2, 10), justification: `Auto-flagged: Current stock (${item.total} ${item.base_unit}) below threshold (${item.low_stock_threshold})` });
     if (error) return notify(error.message, 'error');
     await refreshAll();
     notify(`Procurement top-up requested for ${item.name}`);
@@ -997,59 +881,28 @@ function DashboardTab({ ctx, onNavigate }) {
       </div>
 
       {techAwayToday.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
-          <UserX className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div><h3 className="text-sm font-bold text-amber-900">Technician Availability Notice Today</h3><p className="text-xs text-amber-800 mt-0.5">{techAwayToday.map((t) => `${t.techName} (${t.reason})`).join(' • ')}</p></div>
-        </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3"><UserX className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" /><div><h3 className="text-sm font-bold text-amber-900">Technician Availability Notice Today</h3><p className="text-xs text-amber-800 mt-0.5">{techAwayToday.map((t) => `${t.techName} (${t.reason})`).join(' • ')}</p></div></div>
       )}
 
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4"><h2 className="text-sm font-bold text-slate-800">Low Stock Items</h2><button onClick={() => onNavigate('catalogue')} className="text-xs font-semibold text-cyan-700 hover:underline cursor-pointer">View Catalogue</button></div>
           {lowStockItems.length === 0 ? <p className="text-xs text-slate-500 py-4">All items are well stocked.</p> : (
-            <div className="space-y-2.5 max-h-64 overflow-y-auto">
-              {lowStockItems.map((item) => (
-                <div key={item.id} className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70">
-                  <div><p className="text-xs font-bold text-slate-800">{item.name}</p><p className="text-[11px] text-amber-800">Remaining: <strong>{item.total} {item.base_unit}</strong> (Min: {item.low_stock_threshold})</p></div>
-                  {['admin', 'main_tech', 'assistant_tech'].includes(profile.role) && (
-                    <button onClick={() => quickRequestRestock(item)} className="inline-flex items-center gap-1 rounded-lg bg-white border border-amber-300 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"><ShoppingCart className="w-3 h-3" /> Top-Up</button>
-                  )}
-                </div>
-              ))}
-            </div>
+            <div className="space-y-2.5 max-h-64 overflow-y-auto">{lowStockItems.map((item) => (<div key={item.id} className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/70"><div><p className="text-xs font-bold text-slate-800">{item.name}</p><p className="text-[11px] text-amber-800">Remaining: <strong>{item.total} {item.base_unit}</strong> (Min: {item.low_stock_threshold})</p></div>{['admin', 'main_tech', 'assistant_tech'].includes(profile.role) && <button onClick={() => quickRequestRestock(item)} className="inline-flex items-center gap-1 rounded-lg bg-white border border-amber-300 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"><ShoppingCart className="w-3 h-3" /> Top-Up</button>}</div>))}</div>
           )}
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4"><h2 className="text-sm font-bold text-slate-800">Reagent Expiry Alerts (1 Yr / 6 Mo / Expired)</h2><button onClick={() => onNavigate('catalogue')} className="text-xs font-semibold text-cyan-700 hover:underline cursor-pointer">Manage Batches</button></div>
           {expiryAlerts.length === 0 ? <p className="text-xs text-slate-500 py-4">No reagents expiring within 12 months.</p> : (
-            <div className="space-y-2.5 max-h-64 overflow-y-auto">
-              {expiryAlerts.map((b) => (
-                <div key={b.id} className={`flex items-center justify-between p-2.5 rounded-xl border ${b.tier.color}`}>
-                  <div><p className="text-xs font-bold">{b.itemName}</p><p className="text-[11px]">Batch: {b.batch_ref || 'N/A'} • Spot: {b.storage_spot} • Qty: {b.quantity_base} {b.unit}</p></div>
-                  <div className="text-right shrink-0 ml-2"><span className="inline-block text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/80">{b.tier.label}</span><p className="text-[10px] mt-0.5 font-mono">{b.expiry_date}</p></div>
-                </div>
-              ))}
-            </div>
+            <div className="space-y-2.5 max-h-64 overflow-y-auto">{expiryAlerts.map((b) => (<div key={b.id} className={`flex items-center justify-between p-2.5 rounded-xl border ${b.tier.color}`}><div><p className="text-xs font-bold">{b.itemName}</p><p className="text-[11px]">Batch: {b.batch_ref || 'N/A'} • Spot: {b.storage_spot} • Qty: {b.quantity_base} {b.unit}</p></div><div className="text-right shrink-0 ml-2"><span className="inline-block text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/80">{b.tier.label}</span><p className="text-[10px] mt-0.5 font-mono">{b.expiry_date}</p></div></div>))}</div>
           )}
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 lg:col-span-2">
           <div className="flex items-center justify-between mb-4"><h2 className="text-sm font-bold text-slate-800">Upcoming Lab Schedule</h2><button onClick={() => onNavigate('bookings')} className="text-xs font-semibold text-cyan-700 hover:underline cursor-pointer">Open Bookings</button></div>
           {upcomingBookings.length === 0 ? <p className="text-xs text-slate-500 py-4">No upcoming sessions scheduled.</p> : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {upcomingBookings.map((bk) => (
-                <div key={bk.id} className="p-3 rounded-xl border border-slate-200 bg-sky-50/40">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${bk.session_type === 'practical' ? 'bg-cyan-100 text-cyan-900' : 'bg-indigo-100 text-indigo-800'}`}>{bk.session_type === 'practical' ? 'Practical (+40m buffer)' : 'Study Visit'}</span>
-                    <span className="text-[10px] font-semibold uppercase text-slate-500">{bk.status}</span>
-                  </div>
-                  <p className="text-xs font-bold text-slate-900 truncate">{bk.title}</p>
-                  <p className="text-[11px] text-slate-600">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'} • {staff.find((s) => s.id === bk.teacher_id)?.full_name || 'Teacher'}</p>
-                  <p className="text-[11px] text-slate-500 mt-1 font-mono">{bk.booking_date} | {String(bk.start_time).slice(0, 5)}–{String(bk.end_time).slice(0, 5)}</p>
-                </div>
-              ))}
-            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{upcomingBookings.map((bk) => (<div key={bk.id} className="p-3 rounded-xl border border-slate-200 bg-sky-50/40"><div className="flex items-center justify-between mb-1"><span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${bk.session_type === 'practical' ? 'bg-cyan-100 text-cyan-900' : 'bg-indigo-100 text-indigo-800'}`}>{bk.session_type === 'practical' ? 'Practical (+40m buffer)' : 'Study Visit'}</span><span className="text-[10px] font-semibold uppercase text-slate-500">{bk.status}</span></div><p className="text-xs font-bold text-slate-900 truncate">{bk.title}</p><p className="text-[11px] text-slate-600">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'} • {staff.find((s) => s.id === bk.teacher_id)?.full_name || 'Teacher'}</p><p className="text-[11px] text-slate-500 mt-1 font-mono">{bk.booking_date} | {String(bk.start_time).slice(0, 5)}–{String(bk.end_time).slice(0, 5)}</p></div>))}</div>
           )}
         </div>
       </div>
@@ -1058,7 +911,7 @@ function DashboardTab({ ctx, onNavigate }) {
 }
 
 // ============================================================================
-// 8. CATALOGUE & UNIFIED MULTI-ROOM STORAGE TAB
+// 8. CATALOGUE TAB
 // ============================================================================
 function CatalogueTab({ ctx }) {
   const { profile, labs, catalogue, batches, refreshAll, notify } = ctx;
@@ -1075,38 +928,20 @@ function CatalogueTab({ ctx }) {
 
   const enriched = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return catalogue
-      .filter((i) => catFilter === 'all' || i.category === catFilter)
-      .map((item) => {
-        const itemBatches = batches.filter((b) => b.item_id === item.id);
-        const totalBase = itemBatches.reduce((s, b) => s + Number(b.quantity_base), 0);
-        const totalContainers = itemBatches.reduce((s, b) => s + Number(b.containers_count), 0);
-        return { ...item, itemBatches, totalBase, totalContainers };
-      })
-      .filter((i) => !q || i.name.toLowerCase().includes(q) || i.item_code.toLowerCase().includes(q) || i.itemBatches.some((b) => b.storage_spot.toLowerCase().includes(q)));
+    return catalogue.filter((i) => catFilter === 'all' || i.category === catFilter).map((item) => {
+      const itemBatches = batches.filter((b) => b.item_id === item.id);
+      return { ...item, itemBatches, totalBase: itemBatches.reduce((s, b) => s + Number(b.quantity_base), 0), totalContainers: itemBatches.reduce((s, b) => s + Number(b.containers_count), 0) };
+    }).filter((i) => !q || i.name.toLowerCase().includes(q) || i.item_code.toLowerCase().includes(q) || i.itemBatches.some((b) => b.storage_spot.toLowerCase().includes(q)));
   }, [catalogue, batches, search, catFilter]);
 
   const saveItem = async (e) => {
     e.preventDefault();
-    const payload = {
-      school_id: profile.school_id, item_code: itemForm.item_code.trim(), name: itemForm.name.trim(),
-      category: itemForm.category, unit_mode: itemForm.unit_mode, base_unit: itemForm.base_unit.trim(),
-      container_capacity: itemForm.unit_mode === 'containers_and_mass_vol' ? Number(itemForm.container_capacity || 0) : null,
-      low_stock_threshold: Number(itemForm.low_stock_threshold), hazard_tag: itemForm.hazard_tag, replacement_cost: Number(itemForm.replacement_cost)
-    };
+    const payload = { school_id: profile.school_id, item_code: itemForm.item_code.trim(), name: itemForm.name.trim(), category: itemForm.category, unit_mode: itemForm.unit_mode, base_unit: itemForm.base_unit.trim(), container_capacity: itemForm.unit_mode === 'containers_and_mass_vol' ? Number(itemForm.container_capacity || 0) : null, low_stock_threshold: Number(itemForm.low_stock_threshold), hazard_tag: itemForm.hazard_tag, replacement_cost: Number(itemForm.replacement_cost) };
     const { error } = editingItem ? await supabase.from('catalogue_items').update(payload).eq('id', editingItem.id) : await supabase.from('catalogue_items').insert(payload);
     if (error) return notify(error.message, 'error');
     setShowItemModal(false);
     await refreshAll();
     notify(editingItem ? 'Catalogue item updated' : 'Catalogue item added');
-  };
-
-  const deleteItem = async (item) => {
-    if (!window.confirm(`Delete "${item.name}" and all its stock batches?`)) return;
-    const { error } = await supabase.from('catalogue_items').delete().eq('id', item.id);
-    if (error) return notify(error.message, 'error');
-    await refreshAll();
-    notify('Item deleted');
   };
 
   const saveBatch = async (e) => {
@@ -1115,11 +950,7 @@ function CatalogueTab({ ctx }) {
     let qtyBase = Number(batchForm.quantity_base || 0);
     const contCount = Number(batchForm.containers_count || 0);
     if (batchModalItem.unit_mode === 'containers_and_mass_vol' && !qtyBase && contCount > 0 && cap > 0) qtyBase = contCount * cap;
-    const { error } = await supabase.from('stock_batches').insert({
-      school_id: profile.school_id, item_id: batchModalItem.id, lab_id: batchForm.lab_id || null,
-      storage_spot: batchForm.storage_spot.trim(), quantity_base: qtyBase, containers_count: contCount,
-      expiry_date: batchForm.expiry_date || null, batch_ref: batchForm.batch_ref.trim()
-    });
+    const { error } = await supabase.from('stock_batches').insert({ school_id: profile.school_id, item_id: batchModalItem.id, lab_id: batchForm.lab_id || null, storage_spot: batchForm.storage_spot.trim(), quantity_base: qtyBase, containers_count: contCount, expiry_date: batchForm.expiry_date || null, batch_ref: batchForm.batch_ref.trim() });
     if (error) return notify(error.message, 'error');
     setBatchModalItem(null);
     await refreshAll();
@@ -1132,9 +963,7 @@ function CatalogueTab({ ctx }) {
         <div className="relative flex-1"><Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search apparatus, reagents, code, or storage shelf..." className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:border-cyan-600 focus:outline-none" /></div>
         <div className="flex gap-2">
           <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"><option value="all">All Categories</option><option value="apparatus">Apparatus</option><option value="reagent">Reagents</option></select>
-          {canModify && (
-            <button onClick={() => { setEditingItem(null); setItemForm({ item_code: `LAB-${Math.floor(1000 + Math.random() * 9000)}`, name: '', category: 'apparatus', unit_mode: 'pieces', base_unit: 'pcs', container_capacity: '', low_stock_threshold: 5, hazard_tag: 'None', replacement_cost: 0 }); setShowItemModal(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-cyan-800 cursor-pointer"><Plus className="w-4 h-4" /> Add Item</button>
-          )}
+          {canModify && <button onClick={() => { setEditingItem(null); setItemForm({ item_code: `LAB-${Math.floor(1000 + Math.random() * 9000)}`, name: '', category: 'apparatus', unit_mode: 'pieces', base_unit: 'pcs', container_capacity: '', low_stock_threshold: 5, hazard_tag: 'None', replacement_cost: 0 }); setShowItemModal(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-cyan-800 cursor-pointer"><Plus className="w-4 h-4" /> Add Item</button>}
         </div>
       </div>
 
@@ -1159,7 +988,7 @@ function CatalogueTab({ ctx }) {
                   <div className="flex items-center gap-1.5">
                     <button onClick={() => { setBatchModalItem(item); setBatchForm({ lab_id: labs[0]?.id || '', storage_spot: '', quantity_base: '', containers_count: 1, expiry_date: '', batch_ref: '' }); }} className="inline-flex items-center gap-1 rounded-lg bg-cyan-50 border border-cyan-200 px-2.5 py-1.5 text-xs font-semibold text-cyan-900 hover:bg-cyan-100 cursor-pointer"><PackagePlus className="w-3.5 h-3.5" /> Add Stock Batch</button>
                     <button onClick={() => { setEditingItem(item); setItemForm({ item_code: item.item_code, name: item.name, category: item.category, unit_mode: item.unit_mode, base_unit: item.base_unit, container_capacity: item.container_capacity || '', low_stock_threshold: item.low_stock_threshold, hazard_tag: item.hazard_tag || 'None', replacement_cost: item.replacement_cost }); setShowItemModal(true); }} className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"><Edit3 className="w-4 h-4" /></button>
-                    {canDelete && <button onClick={() => deleteItem(item)} className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
+                    {canDelete && <button onClick={async () => { if (window.confirm(`Delete "${item.name}"?`)) { await supabase.from('catalogue_items').delete().eq('id', item.id); await refreshAll(); } }} className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
                   </div>
                 )}
               </div>
@@ -1197,7 +1026,7 @@ function CatalogueTab({ ctx }) {
               <div><label className="block text-xs font-semibold mb-1">Item Code</label><input required value={itemForm.item_code} onChange={(e) => setItemForm({ ...itemForm, item_code: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" /></div>
               <div><label className="block text-xs font-semibold mb-1">Category</label><select value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="apparatus">Apparatus</option><option value="reagent">Reagent</option></select></div>
             </div>
-            <div><label className="block text-xs font-semibold mb-1">Item Name</label><input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} placeholder="e.g. 250ml Conical Flask or Hydrochloric Acid" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+            <div><label className="block text-xs font-semibold mb-1">Item Name</label><input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} placeholder="e.g. 250ml Conical Flask" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="block text-xs font-semibold mb-1">Quantification Mode</label><select value={itemForm.unit_mode} onChange={(e) => { const m = e.target.value; setItemForm({ ...itemForm, unit_mode: m, base_unit: m === 'pieces' ? 'pcs' : m === 'containers_only' ? 'containers' : 'ml' }); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="pieces">Pieces only</option><option value="mass_vol_only">Mass / Volume only (g, ml, L)</option><option value="containers_only">Containers only</option><option value="containers_and_mass_vol">Containers + Mass/Volume</option></select></div>
               <div><label className="block text-xs font-semibold mb-1">Unit Label</label><input required value={itemForm.base_unit} onChange={(e) => setItemForm({ ...itemForm, base_unit: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
@@ -1236,7 +1065,7 @@ function CatalogueTab({ ctx }) {
 }
 
 // ============================================================================
-// 9. BOOKINGS, SMART 40-MIN BUFFER, REQUISITIONS & TECH LEAVE TAB
+// 9. BOOKINGS TAB
 // ============================================================================
 function BookingsTab({ ctx }) {
   const { profile, labs, staff, catalogue, batches, bookings, requisitionItems, templates, techLeave, refreshAll, notify } = ctx;
@@ -1377,45 +1206,31 @@ function BookingsTab({ ctx }) {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
         <h2 className="text-sm font-bold text-slate-800 mb-4">Booked Slots for {selectedDate} (40-min cleanup buffer applies to Practicals only)</h2>
         {dayBookings.length === 0 ? <p className="text-xs text-slate-500 py-6 text-center">No sessions booked on this date.</p> : (
-          <div className="space-y-3">
-            {dayBookings.map((bk) => {
-              const bkItems = requisitionItems.filter((r) => r.booking_id === bk.id);
-              return (
-                <div key={bk.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-cyan-900 bg-cyan-100 px-2 py-0.5 rounded-md">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'}</span>
-                        <span className="text-xs font-mono font-bold text-slate-700 inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {String(bk.start_time).slice(0, 5)}–{String(bk.end_time).slice(0, 5)}{bk.buffer_minutes > 0 && <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">+40m buffer</span>}</span>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${bk.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : bk.status === 'completed' ? 'bg-slate-200 text-slate-700' : bk.status === 'in_progress' ? 'bg-blue-100 text-blue-800' : bk.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}`}>{String(bk.status || '').replace('_', ' ')}</span>
-                      </div>
-                      <h3 className="text-sm font-bold text-slate-900 mt-1">{bk.title}</h3>
-                      <p className="text-xs text-slate-600">{staff.find((s) => s.id === bk.teacher_id)?.full_name} • {bk.student_count} students • {bk.experiment_nature}</p>
+          <div className="space-y-3">{dayBookings.map((bk) => {
+            const bkItems = requisitionItems.filter((r) => r.booking_id === bk.id);
+            return (
+              <div key={bk.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-cyan-900 bg-cyan-100 px-2 py-0.5 rounded-md">{labs.find((l) => l.id === bk.lab_id)?.name || 'Lab'}</span>
+                      <span className="text-xs font-mono font-bold text-slate-700 inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {String(bk.start_time).slice(0, 5)}–{String(bk.end_time).slice(0, 5)}{bk.buffer_minutes > 0 && <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">+40m buffer</span>}</span>
+                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${bk.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : bk.status === 'completed' ? 'bg-slate-200 text-slate-700' : bk.status === 'in_progress' ? 'bg-blue-100 text-blue-800' : bk.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}`}>{String(bk.status || '').replace('_', ' ')}</span>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {canApprove && bk.status === 'pending' && (
-                        <>
-                          <button onClick={async () => { await supabase.from('lab_bookings').update({ status: 'approved', approved_by: profile.id }).eq('id', bk.id); await refreshAll(); }} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><CheckCircle2 className="w-3.5 h-3.5" /> Accept</button>
-                          <button onClick={async () => { await supabase.from('lab_bookings').update({ status: 'rejected', approved_by: profile.id }).eq('id', bk.id); await refreshAll(); }} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><XCircle className="w-3.5 h-3.5" /> Reject</button>
-                        </>
-                      )}
-                      {isTechOrAdmin && bk.status === 'approved' && <button onClick={() => openStockFlow(bk, 'issue')} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Distribute Items</button>}
-                      {isTechOrAdmin && bk.status === 'in_progress' && <button onClick={() => openStockFlow(bk, 'return')} className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Return &amp; Close</button>}
-                    </div>
+                    <h3 className="text-sm font-bold text-slate-900 mt-1">{bk.title}</h3>
+                    <p className="text-xs text-slate-600">{staff.find((s) => s.id === bk.teacher_id)?.full_name} • {bk.student_count} students • {bk.experiment_nature}</p>
                   </div>
-                  {bkItems.length > 0 && (
-                    <div className="pt-2 border-t border-slate-200/80 flex flex-wrap gap-2">
-                      {bkItems.map((r) => {
-                        const item = catalogue.find((c) => c.id === r.item_id);
-                        return <span key={r.id} className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px]"><strong>{item?.name}</strong>: Req {r.qty_requested} {item?.base_unit}{bk.status === 'in_progress' && ` | Out: ${r.qty_issued}`}{bk.status === 'completed' && ` | Ret: ${r.qty_returned} | Used/Brk: ${r.qty_consumed_or_broken}`}</span>;
-                      })}
-                    </div>
-                  )}
-                  {bk.session_summary && <p className="text-xs bg-white p-2 rounded-lg border border-slate-200 text-slate-700"><strong>Summary:</strong> {bk.session_summary}</p>}
+                  <div className="flex flex-wrap gap-1.5">
+                    {canApprove && bk.status === 'pending' && (<><button onClick={async () => { await supabase.from('lab_bookings').update({ status: 'approved', approved_by: profile.id }).eq('id', bk.id); await refreshAll(); }} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><CheckCircle2 className="w-3.5 h-3.5" /> Accept</button><button onClick={async () => { await supabase.from('lab_bookings').update({ status: 'rejected', approved_by: profile.id }).eq('id', bk.id); await refreshAll(); }} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><XCircle className="w-3.5 h-3.5" /> Reject</button></>)}
+                    {isTechOrAdmin && bk.status === 'approved' && <button onClick={() => openStockFlow(bk, 'issue')} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Distribute Items</button>}
+                    {isTechOrAdmin && bk.status === 'in_progress' && <button onClick={() => openStockFlow(bk, 'return')} className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Return &amp; Close</button>}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+                {bkItems.length > 0 && <div className="pt-2 border-t border-slate-200/80 flex flex-wrap gap-2">{bkItems.map((r) => { const item = catalogue.find((c) => c.id === r.item_id); return <span key={r.id} className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px]"><strong>{item?.name}</strong>: Req {r.qty_requested} {item?.base_unit}{bk.status === 'in_progress' && ` | Out: ${r.qty_issued}`}{bk.status === 'completed' && ` | Ret: ${r.qty_returned} | Used/Brk: ${r.qty_consumed_or_broken}`}</span>; })}</div>}
+                {bk.session_summary && <p className="text-xs bg-white p-2 rounded-lg border border-slate-200 text-slate-700"><strong>Summary:</strong> {bk.session_summary}</p>}
+              </div>
+            );
+          })}</div>
         )}
       </div>
 
@@ -1430,12 +1245,7 @@ function BookingsTab({ ctx }) {
           </form>
         )}
         <div className="flex flex-wrap gap-2">
-          {techLeave.length === 0 ? <p className="text-xs text-slate-500">All lab technicians are on duty.</p> : techLeave.map((l) => (
-            <div key={l.id} className="inline-flex items-center gap-2 text-xs bg-amber-50 border border-amber-200 text-amber-900 px-3 py-1.5 rounded-xl">
-              <span><strong>{staff.find((s) => s.id === l.tech_id)?.full_name}</strong>: {l.start_date} to {l.end_date} ({l.reason})</span>
-              {(l.tech_id === profile.id || profile.role === 'admin') && <button onClick={async () => { await supabase.from('tech_unavailability').delete().eq('id', l.id); await refreshAll(); }} className="text-amber-700 hover:text-rose-600 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}
-            </div>
-          ))}
+          {techLeave.length === 0 ? <p className="text-xs text-slate-500">All lab technicians are on duty.</p> : techLeave.map((l) => (<div key={l.id} className="inline-flex items-center gap-2 text-xs bg-amber-50 border border-amber-200 text-amber-900 px-3 py-1.5 rounded-xl"><span><strong>{staff.find((s) => s.id === l.tech_id)?.full_name}</strong>: {l.start_date} to {l.end_date} ({l.reason})</span>{(l.tech_id === profile.id || profile.role === 'admin') && <button onClick={async () => { await supabase.from('tech_unavailability').delete().eq('id', l.id); await refreshAll(); }} className="text-amber-700 hover:text-rose-600 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>}</div>))}
         </div>
       </div>
 
@@ -1444,17 +1254,9 @@ function BookingsTab({ ctx }) {
           <form onSubmit={submitBooking} className="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">Schedule Lab Visit &amp; Practical Requisition</h3>
-              {templates.length > 0 && (
-                <select onChange={(e) => { const t = templates.find((x) => x.id === e.target.value); if (t) { setForm((p) => ({ ...p, session_type: 'practical', title: t.title, experiment_nature: t.experiment_nature })); setReqLines(t.items_json || []); } }} defaultValue="" className="text-xs border border-slate-300 rounded-lg px-2 py-1">
-                  <option value="" disabled>Load Practical Template...</option>{templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-                </select>
-              )}
+              {templates.length > 0 && <select onChange={(e) => { const t = templates.find((x) => x.id === e.target.value); if (t) { setForm((p) => ({ ...p, session_type: 'practical', title: t.title, experiment_nature: t.experiment_nature })); setReqLines(t.items_json || []); } }} defaultValue="" className="text-xs border border-slate-300 rounded-lg px-2 py-1"><option value="" disabled>Load Practical Template...</option>{templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select>}
             </div>
-            {unavailableTechsOnFormDate.length > 0 && (
-              <div className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${allTechsUnavailable ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /><div><strong>{allTechsUnavailable ? 'All Technicians Away:' : 'Technician Absence:'}</strong> {unavailableTechsOnFormDate.map((t) => `${t.name} (${t.reason})`).join(', ')}</div>
-              </div>
-            )}
+            {unavailableTechsOnFormDate.length > 0 && <div className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${allTechsUnavailable ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /><div><strong>{allTechsUnavailable ? 'All Technicians Away:' : 'Technician Absence:'}</strong> {unavailableTechsOnFormDate.map((t) => `${t.name} (${t.reason})`).join(', ')}</div></div>}
             <div className="grid sm:grid-cols-2 gap-3">
               <div><label className="block text-xs font-semibold mb-1">Laboratory</label><select required value={form.lab_id} onChange={(e) => setForm({ ...form, lab_id: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{labs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
               <div><label className="block text-xs font-semibold mb-1">Visit Type</label><select value={form.session_type} onChange={(e) => setForm({ ...form, session_type: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="practical">Practical Experiment (+40m buffer)</option><option value="study">Study / Theory Visit (0m buffer)</option></select></div>
@@ -1479,21 +1281,7 @@ function BookingsTab({ ctx }) {
                       <button type="button" onClick={() => { if (catalogue.length === 0) return notify('Add items to Catalogue first.', 'error'); setReqLines([...reqLines, { item_id: catalogue[0].id, qty_requested: 1 }]); }} className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 cursor-pointer"><Plus className="w-3.5 h-3.5" /> Add Item</button>
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    {reqLines.map((line, idx) => {
-                      const info = stockSummaryMap[line.item_id];
-                      const cat = catalogue.find((c) => c.id === line.item_id);
-                      const avail = info ? Math.max(0, info.physical - info.reserved) : 0;
-                      return (
-                        <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
-                          <select value={line.item_id} onChange={(e) => { const c = [...reqLines]; c[idx].item_id = e.target.value; setReqLines(c); }} className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">{catalogue.map((c) => <option key={c.id} value={c.id}>[{c.category.toUpperCase()}] {c.name} ({c.base_unit})</option>)}</select>
-                          <input type="number" step="0.01" min="0.01" value={line.qty_requested} onChange={(e) => { const c = [...reqLines]; c[idx].qty_requested = e.target.value; setReqLines(c); }} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
-                          <span className={`text-[11px] font-semibold px-1.5 ${Number(line.qty_requested) > avail ? 'text-rose-600' : 'text-cyan-700'}`}>Avail: {avail} {cat?.base_unit}</span>
-                          <button type="button" onClick={() => setReqLines(reqLines.filter((_, i) => i !== idx))} className="text-rose-500 p-1 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <div className="space-y-2">{reqLines.map((line, idx) => { const info = stockSummaryMap[line.item_id]; const cat = catalogue.find((c) => c.id === line.item_id); const avail = info ? Math.max(0, info.physical - info.reserved) : 0; return (<div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200"><select value={line.item_id} onChange={(e) => { const c = [...reqLines]; c[idx].item_id = e.target.value; setReqLines(c); }} className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">{catalogue.map((c) => <option key={c.id} value={c.id}>[{c.category.toUpperCase()}] {c.name} ({c.base_unit})</option>)}</select><input type="number" step="0.01" min="0.01" value={line.qty_requested} onChange={(e) => { const c = [...reqLines]; c[idx].qty_requested = e.target.value; setReqLines(c); }} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" /><span className={`text-[11px] font-semibold px-1.5 ${Number(line.qty_requested) > avail ? 'text-rose-600' : 'text-cyan-700'}`}>Avail: {avail} {cat?.base_unit}</span><button type="button" onClick={() => setReqLines(reqLines.filter((_, i) => i !== idx))} className="text-rose-500 p-1 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button></div>); })}</div>
                 </div>
               </>
             )}
@@ -1507,26 +1295,7 @@ function BookingsTab({ ctx }) {
           <div className="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-slate-900">{modalAction === 'issue' ? 'Distribute Items for Practical' : 'Return Items & Close Session'}</h3>
             <p className="text-xs text-slate-600">{activeBooking.title} ({activeBooking.booking_date})</p>
-            <div className="space-y-2.5">
-              {requisitionItems.filter((r) => r.booking_id === activeBooking.id).map((r) => {
-                const cat = catalogue.find((c) => c.id === r.item_id);
-                const itemBatches = batches.filter((b) => b.item_id === r.item_id);
-                const draft = lineDrafts[r.id] || {};
-                return (
-                  <div key={r.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <p className="text-xs font-bold text-slate-800">{cat?.name} <span className="font-normal text-slate-500">(Requested: {r.qty_requested} {cat?.base_unit})</span></p>
-                    {modalAction === 'issue' ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        <select value={draft.batch_id} onChange={(e) => setLineDrafts({ ...lineDrafts, [r.id]: { ...draft, batch_id: e.target.value } })} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"><option value="">Select Batch</option>{itemBatches.map((b) => <option key={b.id} value={b.id}>{b.storage_spot} ({b.quantity_base} {cat?.base_unit}{b.expiry_date ? `, Exp ${b.expiry_date}` : ''})</option>)}</select>
-                        <input type="number" step="0.01" value={draft.qty_issued} onChange={(e) => setLineDrafts({ ...lineDrafts, [r.id]: { ...draft, qty_issued: e.target.value } })} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-3"><span className="text-xs text-slate-600">Distributed: <strong>{r.qty_issued} {cat?.base_unit}</strong></span><div className="flex items-center gap-2"><label className="text-xs font-semibold text-slate-700">Returned:</label><input type="number" step="0.01" min="0" max={r.qty_issued} value={draft.qty_returned} onChange={(e) => setLineDrafts({ ...lineDrafts, [r.id]: { ...draft, qty_returned: e.target.value } })} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" /></div></div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <div className="space-y-2.5">{requisitionItems.filter((r) => r.booking_id === activeBooking.id).map((r) => { const cat = catalogue.find((c) => c.id === r.item_id); const itemBatches = batches.filter((b) => b.item_id === r.item_id); const draft = lineDrafts[r.id] || {}; return (<div key={r.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2"><p className="text-xs font-bold text-slate-800">{cat?.name} <span className="font-normal text-slate-500">(Requested: {r.qty_requested} {cat?.base_unit})</span></p>{modalAction === 'issue' ? (<div className="grid grid-cols-2 gap-2"><select value={draft.batch_id} onChange={(e) => setLineDrafts({ ...lineDrafts, [r.id]: { ...draft, batch_id: e.target.value } })} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"><option value="">Select Batch</option>{itemBatches.map((b) => <option key={b.id} value={b.id}>{b.storage_spot} ({b.quantity_base} {cat?.base_unit}{b.expiry_date ? `, Exp ${b.expiry_date}` : ''})</option>)}</select><input type="number" step="0.01" value={draft.qty_issued} onChange={(e) => setLineDrafts({ ...lineDrafts, [r.id]: { ...draft, qty_issued: e.target.value } })} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" /></div>) : (<div className="flex items-center justify-between gap-3"><span className="text-xs text-slate-600">Distributed: <strong>{r.qty_issued} {cat?.base_unit}</strong></span><div className="flex items-center gap-2"><label className="text-xs font-semibold text-slate-700">Returned:</label><input type="number" step="0.01" min="0" max={r.qty_issued} value={draft.qty_returned} onChange={(e) => setLineDrafts({ ...lineDrafts, [r.id]: { ...draft, qty_returned: e.target.value } })} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" /></div></div>)}</div>); })}</div>
             {modalAction === 'return' && <div><label className="block text-xs font-semibold mb-1">Summarised Experimental Details</label><textarea rows={3} value={sessionSummary} onChange={(e) => setSessionSummary(e.target.value)} placeholder="Summary of experiment performed, observations & breakages..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" /></div>}
             <div className="flex justify-end gap-2 pt-2"><button onClick={() => setActiveBooking(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 rounded-xl cursor-pointer">Cancel</button><button onClick={modalAction === 'issue' ? confirmIssueStock : confirmReturnAndClose} className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">{modalAction === 'issue' ? 'Confirm Distribution' : 'Close Session & Update Stock'}</button></div>
           </div>
@@ -1537,7 +1306,7 @@ function BookingsTab({ ctx }) {
 }
 
 // ============================================================================
-// 10. BREAKAGES, SURCHARGES, EXTENSIONS & RECEIPTS TAB
+// 10. BREAKAGES TAB
 // ============================================================================
 function BreakagesTab({ ctx }) {
   const { school, profile, labs, catalogue, batches, breakages, refreshAll, notify } = ctx;
@@ -1556,7 +1325,6 @@ function BreakagesTab({ ctx }) {
 
   const apparatusItems = useMemo(() => catalogue.filter((c) => c.category === 'apparatus'), [catalogue]);
   const selectedItemBatches = useMemo(() => batches.filter((b) => b.item_id === form.item_id), [batches, form.item_id]);
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return breakages.filter((br) => {
@@ -1576,16 +1344,8 @@ function BreakagesTab({ ctx }) {
     const unitCost = Number(item.replacement_cost || 0);
     const totalCost = form.liability_status === 'surcharged_pending' ? qty * unitCost : 0;
     const targetBatch = form.batch_id ? batches.find((b) => b.id === form.batch_id) : batches.find((b) => b.item_id === item.id && Number(b.quantity_base) > 0);
-
-    const { error } = await supabase.from('breakage_records').insert({
-      school_id: profile.school_id, item_id: item.id, batch_id: targetBatch?.id || null,
-      student_name: form.student_name.trim(), admission_number: form.admission_number.trim().toUpperCase(),
-      qty_broken: qty, unit_cost: unitCost, total_cost: totalCost, liability_status: form.liability_status,
-      waiver_or_note: form.waiver_or_note.trim(), original_due_date: form.liability_status === 'surcharged_pending' ? form.original_due_date : null,
-      receipt_ref: `M2-BRK-${Date.now().toString().slice(-6)}`, logged_by: profile.id
-    });
+    const { error } = await supabase.from('breakage_records').insert({ school_id: profile.school_id, item_id: item.id, batch_id: targetBatch?.id || null, student_name: form.student_name.trim(), admission_number: form.admission_number.trim().toUpperCase(), qty_broken: qty, unit_cost: unitCost, total_cost: totalCost, liability_status: form.liability_status, waiver_or_note: form.waiver_or_note.trim(), original_due_date: form.liability_status === 'surcharged_pending' ? form.original_due_date : null, receipt_ref: `M2-BRK-${Date.now().toString().slice(-6)}`, logged_by: profile.id });
     if (error) return notify(error.message, 'error');
-
     if (targetBatch) {
       if (item.unit_mode === 'containers_only') await supabase.from('stock_batches').update({ containers_count: Math.max(0, Number(targetBatch.containers_count) - qty) }).eq('id', targetBatch.id);
       else await supabase.from('stock_batches').update({ quantity_base: Math.max(0, Number(targetBatch.quantity_base) - qty) }).eq('id', targetBatch.id);
@@ -1605,50 +1365,16 @@ function BreakagesTab({ ctx }) {
         </div>
       </div>
 
-      <div className="space-y-3">
-        {filtered.length === 0 ? <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No breakage records found.</div> : filtered.map((br) => {
-          const itemName = catalogue.find((c) => c.id === br.item_id)?.name || 'Apparatus';
-          const deadline = br.extended_due_date || br.original_due_date;
-          const isOverdue = br.liability_status === 'surcharged_pending' && deadline && deadline < todayStr;
-          return (
-            <div key={br.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-mono bg-slate-100 px-2 py-0.5 rounded">{br.receipt_ref}</span>
-                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${br.liability_status === 'surcharged_cleared' ? 'bg-emerald-100 text-emerald-800' : br.liability_status === 'waived' ? 'bg-slate-200 text-slate-700' : br.liability_status === 'accidental' ? 'bg-blue-100 text-blue-800' : isOverdue ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>{isOverdue ? 'OVERDUE SURCHARGE' : String(br.liability_status || '').replace('_', ' ')}</span>
-                </div>
-                <h3 className="text-sm font-bold text-slate-900 mt-1">{br.student_name} <span className="text-cyan-700 font-mono">({br.admission_number})</span></h3>
-                <p className="text-xs text-slate-600">Broken: <strong>{br.qty_broken} × {itemName}</strong> • Charge: <strong>KES {Number(br.total_cost).toFixed(2)}</strong>{deadline && ` • Deadline: ${deadline}`}{br.bursar_ref && ` • Bursar Ref: ${br.bursar_ref}`}</p>
-                {(br.extension_reason || br.waiver_or_note) && <p className="text-[11px] text-slate-500 mt-0.5">Note: {br.extension_reason || br.waiver_or_note}</p>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => downloadSurchargeSlipPdf({ school, record: br, itemName })} className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"><Download className="w-3.5 h-3.5" /> Receipt PDF</button>
-                {canLog && br.liability_status === 'surcharged_pending' && (
-                  <>
-                    <button onClick={() => { setExtendRecord(br); setExtDate(br.extended_due_date || br.original_due_date || todayStr); setExtReason(br.extension_reason || ''); }} className="inline-flex items-center gap-1 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-800 cursor-pointer"><CalendarPlus className="w-3.5 h-3.5" /> Extend</button>
-                    <button onClick={() => { setClearRecord(br); setBursarRef(''); }} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><CheckCircle className="w-3.5 h-3.5" /> Mark Paid</button>
-                  </>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <div className="space-y-3">{filtered.length === 0 ? <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No breakage records found.</div> : filtered.map((br) => { const itemName = catalogue.find((c) => c.id === br.item_id)?.name || 'Apparatus'; const deadline = br.extended_due_date || br.original_due_date; const isOverdue = br.liability_status === 'surcharged_pending' && deadline && deadline < todayStr; return (<div key={br.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4"><div><div className="flex items-center gap-2 flex-wrap"><span className="text-[11px] font-mono bg-slate-100 px-2 py-0.5 rounded">{br.receipt_ref}</span><span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${br.liability_status === 'surcharged_cleared' ? 'bg-emerald-100 text-emerald-800' : br.liability_status === 'waived' ? 'bg-slate-200 text-slate-700' : br.liability_status === 'accidental' ? 'bg-blue-100 text-blue-800' : isOverdue ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>{isOverdue ? 'OVERDUE SURCHARGE' : String(br.liability_status || '').replace('_', ' ')}</span></div><h3 className="text-sm font-bold text-slate-900 mt-1">{br.student_name} <span className="text-cyan-700 font-mono">({br.admission_number})</span></h3><p className="text-xs text-slate-600">Broken: <strong>{br.qty_broken} × {itemName}</strong> • Charge: <strong>KES {Number(br.total_cost).toFixed(2)}</strong>{deadline && ` • Deadline: ${deadline}`}{br.bursar_ref && ` • Bursar Ref: ${br.bursar_ref}`}</p>{(br.extension_reason || br.waiver_or_note) && <p className="text-[11px] text-slate-500 mt-0.5">Note: {br.extension_reason || br.waiver_or_note}</p>}</div><div className="flex flex-wrap gap-2"><button onClick={() => downloadSurchargeSlipPdf({ school, record: br, itemName })} className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"><Download className="w-3.5 h-3.5" /> Receipt PDF</button>{canLog && br.liability_status === 'surcharged_pending' && (<><button onClick={() => { setExtendRecord(br); setExtDate(br.extended_due_date || br.original_due_date || todayStr); setExtReason(br.extension_reason || ''); }} className="inline-flex items-center gap-1 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-800 cursor-pointer"><CalendarPlus className="w-3.5 h-3.5" /> Extend</button><button onClick={() => { setClearRecord(br); setBursarRef(''); }} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><CheckCircle className="w-3.5 h-3.5" /> Mark Paid</button></>)}</div></div>); })}</div>
 
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <form onSubmit={logBreakage} autoComplete="off" className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Record Apparatus Breakage</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <div><label className="block text-xs font-semibold mb-1">Student Name *</label><input required value={form.student_name} onChange={(e) => setForm({ ...form, student_name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="block text-xs font-semibold mb-1">Admission No. *</label><input required value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" /></div>
-            </div>
+            <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-semibold mb-1">Student Name *</label><input required value={form.student_name} onChange={(e) => setForm({ ...form, student_name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div><div><label className="block text-xs font-semibold mb-1">Admission No. *</label><input required value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase" /></div></div>
             <div><label className="block text-xs font-semibold mb-1">Apparatus Broken *</label><select required value={form.item_id} onChange={(e) => { const nid = e.target.value; setForm({ ...form, item_id: nid, batch_id: batches.find((b) => b.item_id === nid)?.id || '' }); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{apparatusItems.map((a) => <option key={a.id} value={a.id}>{a.name} (KES {a.replacement_cost})</option>)}</select></div>
             {selectedItemBatches.length > 0 && <div><label className="block text-xs font-semibold mb-1">Deduct From Storage Location</label><select value={form.batch_id} onChange={(e) => setForm({ ...form, batch_id: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{selectedItemBatches.map((b) => <option key={b.id} value={b.id}>{labs.find((l) => l.id === b.lab_id)?.name || 'Shared Store'} — {b.storage_spot} ({b.quantity_base} left)</option>)}</select></div>}
-            <div className="grid grid-cols-2 gap-3">
-              <div><label className="block text-xs font-semibold mb-1">Qty Broken</label><input type="number" min="1" required value={form.qty_broken} onChange={(e) => setForm({ ...form, qty_broken: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="block text-xs font-semibold mb-1">Status</label><select value={form.liability_status} onChange={(e) => setForm({ ...form, liability_status: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="surcharged_pending">Surcharged (Student Pays)</option><option value="accidental">Accidental (No Surcharge)</option><option value="waived">Waived (Record Only)</option></select></div>
-            </div>
+            <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-semibold mb-1">Qty Broken</label><input type="number" min="1" required value={form.qty_broken} onChange={(e) => setForm({ ...form, qty_broken: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div><div><label className="block text-xs font-semibold mb-1">Status</label><select value={form.liability_status} onChange={(e) => setForm({ ...form, liability_status: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="surcharged_pending">Surcharged (Student Pays)</option><option value="accidental">Accidental (No Surcharge)</option><option value="waived">Waived (Record Only)</option></select></div></div>
             {form.liability_status === 'surcharged_pending' && <div><label className="block text-xs font-semibold mb-1">Payment Due Date</label><input type="date" required value={form.original_due_date} onChange={(e) => setForm({ ...form, original_due_date: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>}
             <div><label className="block text-xs font-semibold mb-1">Note / Waiver Reason</label><input value={form.waiver_or_note} onChange={(e) => setForm({ ...form, waiver_or_note: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Save &amp; Update Stock</button></div>
@@ -1656,32 +1382,14 @@ function BreakagesTab({ ctx }) {
         </div>
       )}
 
-      {extendRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form onSubmit={async (e) => { e.preventDefault(); await supabase.from('breakage_records').update({ extended_due_date: extDate, extension_reason: extReason }).eq('id', extendRecord.id); setExtendRecord(null); await refreshAll(); notify('Deadline extended'); }} className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
-            <h3 className="text-base font-bold">Extend Surcharge Deadline</h3>
-            <input type="date" required value={extDate} onChange={(e) => setExtDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            <input required value={extReason} onChange={(e) => setExtReason(e.target.value)} placeholder="Extension reason" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setExtendRecord(null)} className="px-3 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-amber-600 text-white rounded-xl cursor-pointer">Save</button></div>
-          </form>
-        </div>
-      )}
-
-      {clearRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form onSubmit={async (e) => { e.preventDefault(); await supabase.from('breakage_records').update({ liability_status: 'surcharged_cleared', bursar_ref: bursarRef.trim() }).eq('id', clearRecord.id); setClearRecord(null); await refreshAll(); notify('Marked cleared!'); }} className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
-            <h3 className="text-base font-bold">Confirm Surcharge Payment</h3>
-            <input required value={bursarRef} onChange={(e) => setBursarRef(e.target.value)} placeholder="Bursar Receipt Ref (e.g. BUR-889)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setClearRecord(null)} className="px-3 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-xl cursor-pointer">Mark Cleared</button></div>
-          </form>
-        </div>
-      )}
+      {extendRecord && <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"><form onSubmit={async (e) => { e.preventDefault(); await supabase.from('breakage_records').update({ extended_due_date: extDate, extension_reason: extReason }).eq('id', extendRecord.id); setExtendRecord(null); await refreshAll(); notify('Deadline extended'); }} className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl"><h3 className="text-base font-bold">Extend Surcharge Deadline</h3><input type="date" required value={extDate} onChange={(e) => setExtDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /><input required value={extReason} onChange={(e) => setExtReason(e.target.value)} placeholder="Extension reason" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /><div className="flex justify-end gap-2"><button type="button" onClick={() => setExtendRecord(null)} className="px-3 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-amber-600 text-white rounded-xl cursor-pointer">Save</button></div></form></div>}
+      {clearRecord && <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"><form onSubmit={async (e) => { e.preventDefault(); await supabase.from('breakage_records').update({ liability_status: 'surcharged_cleared', bursar_ref: bursarRef.trim() }).eq('id', clearRecord.id); setClearRecord(null); await refreshAll(); notify('Marked cleared!'); }} className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl"><h3 className="text-base font-bold">Confirm Surcharge Payment</h3><input required value={bursarRef} onChange={(e) => setBursarRef(e.target.value)} placeholder="Bursar Receipt Ref (e.g. BUR-889)" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" /><div className="flex justify-end gap-2"><button type="button" onClick={() => setClearRecord(null)} className="px-3 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-xl cursor-pointer">Mark Cleared</button></div></form></div>}
     </div>
   );
 }
 
 // ============================================================================
-// 11. TECHNICIAN PROCUREMENT TAB
+// 11. PROCUREMENT & REPORTS TABS
 // ============================================================================
 function ProcurementTab({ ctx }) {
   const { profile, catalogue, staff, procurement, refreshAll, notify } = ctx;
@@ -1693,19 +1401,11 @@ function ProcurementTab({ ctx }) {
   const submitRequest = async (e) => {
     e.preventDefault();
     const existing = catalogue.find((c) => c.id === form.catalogue_item_id);
-    const { error } = await supabase.from('procurement_requests').insert({
-      school_id: profile.school_id, requested_by: profile.id, request_type: form.request_type,
-      catalogue_item_id: form.request_type === 'top_up' ? form.catalogue_item_id : null,
-      proposed_name: form.request_type === 'top_up' ? (existing?.name || 'Top-up Item') : form.proposed_name.trim(),
-      category: form.request_type === 'top_up' ? (existing?.category || 'apparatus') : form.category,
-      unit_desc: form.request_type === 'top_up' ? (existing?.base_unit || 'pcs') : form.unit_desc.trim(),
-      quantity_needed: Number(form.quantity_needed), estimated_cost: Number(form.estimated_cost),
-      justification: form.justification.trim(), status: 'submitted'
-    });
+    const { error } = await supabase.from('procurement_requests').insert({ school_id: profile.school_id, requested_by: profile.id, request_type: form.request_type, catalogue_item_id: form.request_type === 'top_up' ? form.catalogue_item_id : null, proposed_name: form.request_type === 'top_up' ? (existing?.name || 'Top-up Item') : form.proposed_name.trim(), category: form.request_type === 'top_up' ? (existing?.category || 'apparatus') : form.category, unit_desc: form.request_type === 'top_up' ? (existing?.base_unit || 'pcs') : form.unit_desc.trim(), quantity_needed: Number(form.quantity_needed), estimated_cost: Number(form.estimated_cost), justification: form.justification.trim(), status: 'submitted' });
     if (error) return notify(error.message, 'error');
     setShowModal(false);
     await refreshAll();
-    notify('Procurement request sent to Admin');
+    notify('Procurement request sent');
   };
 
   const updateStatus = async (req, status) => {
@@ -1720,46 +1420,13 @@ function ProcurementTab({ ctx }) {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-        <div><h2 className="text-sm font-bold text-slate-900">Technician Procurement Requisitions (To School Admin)</h2><p className="text-xs text-slate-500">Top-ups for existing stock or purchases of completely new items.</p></div>
-        {canRequest && <button onClick={() => { setForm((f) => ({ ...f, request_type: catalogue.length ? 'top_up' : 'new_item', catalogue_item_id: catalogue[0]?.id || '' })); setShowModal(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><Plus className="w-4 h-4" /> New Purchase Request</button>}
-      </div>
-      <div className="space-y-3">
-        {procurement.length === 0 ? <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No procurement requests yet.</div> : procurement.map((req) => (
-          <div key={req.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2"><span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${req.request_type === 'top_up' ? 'bg-blue-100 text-blue-800' : 'bg-fuchsia-100 text-fuchsia-800'}`}>{req.request_type === 'top_up' ? 'Top-Up' : 'New Item'}</span><span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{req.status}</span></div>
-              <h3 className="text-sm font-bold text-slate-900 mt-1">{req.proposed_name} — {req.quantity_needed} {req.unit_desc}</h3>
-              <p className="text-xs text-slate-600">By {staff.find((s) => s.id === req.requested_by)?.full_name} • Est. KES {Number(req.estimated_cost).toFixed(0)} {req.justification && `• "${req.justification}"`}</p>
-            </div>
-            <div className="flex gap-1.5">
-              {isAdmin && req.status === 'submitted' && (<><button onClick={() => updateStatus(req, 'approved')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><Check className="w-3.5 h-3.5" /> Approve</button><button onClick={() => updateStatus(req, 'rejected')} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><X className="w-3.5 h-3.5" /> Reject</button></>)}
-              {canRequest && req.status === 'approved' && <button onClick={() => updateStatus(req, 'purchased')} className="inline-flex items-center gap-1 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><PackageCheck className="w-3.5 h-3.5" /> Received &amp; Stocked</button>}
-            </div>
-          </div>
-        ))}
-      </div>
-      {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form onSubmit={submitRequest} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-xl">
-            <h3 className="text-base font-bold">Request Top-Up or New Purchase</h3>
-            <select value={form.request_type} onChange={(e) => setForm({ ...form, request_type: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{catalogue.length > 0 && <option value="top_up">Top-Up Existing Catalogue Item</option>}<option value="new_item">Purchase Completely New Item</option></select>
-            {form.request_type === 'top_up' ? <select value={form.catalogue_item_id} onChange={(e) => setForm({ ...form, catalogue_item_id: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{catalogue.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.base_unit})</option>)}</select> : (
-              <><input required value={form.proposed_name} onChange={(e) => setForm({ ...form, proposed_name: e.target.value })} placeholder="New Item Name *" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /><div className="grid grid-cols-2 gap-3"><select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="apparatus">Apparatus</option><option value="reagent">Reagent</option></select><input required value={form.unit_desc} onChange={(e) => setForm({ ...form, unit_desc: e.target.value })} placeholder="Unit (pcs, L, kg)" className="rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div></>
-            )}
-            <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-semibold mb-1">Qty Needed</label><input type="number" step="0.01" required value={form.quantity_needed} onChange={(e) => setForm({ ...form, quantity_needed: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div><div><label className="block text-xs font-semibold mb-1">Est. Cost (KES)</label><input type="number" step="0.01" value={form.estimated_cost} onChange={(e) => setForm({ ...form, estimated_cost: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div></div>
-            <textarea rows={2} value={form.justification} onChange={(e) => setForm({ ...form, justification: e.target.value })} placeholder="Justification..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Submit Request</button></div>
-          </form>
-        </div>
-      )}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between"><div><h2 className="text-sm font-bold text-slate-900">Technician Procurement Requisitions (To School Admin)</h2><p className="text-xs text-slate-500">Top-ups for existing stock or purchases of completely new items.</p></div>{canRequest && <button onClick={() => { setForm((f) => ({ ...f, request_type: catalogue.length ? 'top_up' : 'new_item', catalogue_item_id: catalogue[0]?.id || '' })); setShowModal(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><Plus className="w-4 h-4" /> New Purchase Request</button>}</div>
+      <div className="space-y-3">{procurement.length === 0 ? <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No procurement requests yet.</div> : procurement.map((req) => (<div key={req.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2"><span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${req.request_type === 'top_up' ? 'bg-blue-100 text-blue-800' : 'bg-fuchsia-100 text-fuchsia-800'}`}>{req.request_type === 'top_up' ? 'Top-Up' : 'New Item'}</span><span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{req.status}</span></div><h3 className="text-sm font-bold text-slate-900 mt-1">{req.proposed_name} — {req.quantity_needed} {req.unit_desc}</h3><p className="text-xs text-slate-600">By {staff.find((s) => s.id === req.requested_by)?.full_name} • Est. KES {Number(req.estimated_cost).toFixed(0)} {req.justification && `• "${req.justification}"`}</p></div><div className="flex gap-1.5">{isAdmin && req.status === 'submitted' && (<><button onClick={() => updateStatus(req, 'approved')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><Check className="w-3.5 h-3.5" /> Approve</button><button onClick={() => updateStatus(req, 'rejected')} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer"><X className="w-3.5 h-3.5" /> Reject</button></>)}{canRequest && req.status === 'approved' && <button onClick={() => updateStatus(req, 'purchased')} className="inline-flex items-center gap-1 rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"><PackageCheck className="w-3.5 h-3.5" /> Received &amp; Stocked</button>}</div></div>))}</div>
+      {showModal && <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"><form onSubmit={submitRequest} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-xl"><h3 className="text-base font-bold">Request Top-Up or New Purchase</h3><select value={form.request_type} onChange={(e) => setForm({ ...form, request_type: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{catalogue.length > 0 && <option value="top_up">Top-Up Existing Catalogue Item</option>}<option value="new_item">Purchase Completely New Item</option></select>{form.request_type === 'top_up' ? <select value={form.catalogue_item_id} onChange={(e) => setForm({ ...form, catalogue_item_id: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{catalogue.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.base_unit})</option>)}</select> : (<><input required value={form.proposed_name} onChange={(e) => setForm({ ...form, proposed_name: e.target.value })} placeholder="New Item Name *" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /><div className="grid grid-cols-2 gap-3"><select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="apparatus">Apparatus</option><option value="reagent">Reagent</option></select><input required value={form.unit_desc} onChange={(e) => setForm({ ...form, unit_desc: e.target.value })} placeholder="Unit (pcs, L, kg)" className="rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div></>)}<div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-semibold mb-1">Qty Needed</label><input type="number" step="0.01" required value={form.quantity_needed} onChange={(e) => setForm({ ...form, quantity_needed: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div><div><label className="block text-xs font-semibold mb-1">Est. Cost (KES)</label><input type="number" step="0.01" value={form.estimated_cost} onChange={(e) => setForm({ ...form, estimated_cost: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div></div><textarea rows={2} value={form.justification} onChange={(e) => setForm({ ...form, justification: e.target.value })} placeholder="Justification..." className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" /><div className="flex justify-end gap-2"><button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button><button className="px-4 py-2 text-xs font-semibold bg-cyan-700 text-white rounded-xl cursor-pointer">Submit Request</button></div></form></div>}
     </div>
   );
 }
 
-// ============================================================================
-// 12. REPORTS TAB
-// ============================================================================
 function ReportsTab({ ctx }) {
   const { school, labs, staff, catalogue, batches, bookings, breakages } = ctx;
   const [reportType, setReportType] = useState('sessions');
@@ -1772,79 +1439,42 @@ function ReportsTab({ ctx }) {
   const reportData = useMemo(() => {
     if (reportType === 'inventory') {
       const columns = ['Code', 'Item Name', 'Category', 'Total Stock', 'Unit', 'Storage Locations', 'Earliest Expiry'];
-      const rows = catalogue.filter((c) => statusFilter === 'all' || c.category === statusFilter).map((c) => {
-        const bs = batches.filter((b) => b.item_id === c.id && (labFilter === 'all' || b.lab_id === labFilter));
-        const total = bs.reduce((s, b) => s + Number(c.unit_mode === 'containers_only' ? b.containers_count : b.quantity_base), 0);
-        const locs = bs.map((b) => `${labs.find((l) => l.id === b.lab_id)?.name || 'Shared'}: ${b.storage_spot}`).join(' | ') || 'None';
-        const exps = bs.map((b) => b.expiry_date).filter(Boolean).sort();
-        return [c.item_code, c.name, c.category, String(total), c.base_unit, locs, exps[0] || '-'];
-      });
+      const rows = catalogue.filter((c) => statusFilter === 'all' || c.category === statusFilter).map((c) => { const bs = batches.filter((b) => b.item_id === c.id && (labFilter === 'all' || b.lab_id === labFilter)); return [c.item_code, c.name, c.category, String(bs.reduce((s, b) => s + Number(c.unit_mode === 'containers_only' ? b.containers_count : b.quantity_base), 0)), c.base_unit, bs.map((b) => `${labs.find((l) => l.id === b.lab_id)?.name || 'Shared'}: ${b.storage_spot}`).join(' | ') || 'None', bs.map((b) => b.expiry_date).filter(Boolean).sort()[0] || '-']; });
       return { title: 'Master Inventory & Storage Report', columns, rows };
     }
     if (reportType === 'breakages') {
       const columns = ['Receipt Ref', 'Date', 'Student Name', 'Adm No.', 'Apparatus', 'Qty', 'Cost (KES)', 'Status', 'Deadline'];
-      const rows = breakages
-        .filter((b) => (!dateFrom || String(b.created_at).slice(0, 10) >= dateFrom) && (!dateTo || String(b.created_at).slice(0, 10) <= dateTo))
-        .filter((b) => statusFilter === 'all' || b.liability_status === statusFilter)
-        .map((b) => [b.receipt_ref, String(b.created_at).slice(0, 10), b.student_name, b.admission_number, catalogue.find((c) => c.id === b.item_id)?.name || 'Apparatus', String(b.qty_broken), Number(b.total_cost).toFixed(2), String(b.liability_status || '').replace('_', ' '), b.extended_due_date || b.original_due_date || '-']);
+      const rows = breakages.filter((b) => (!dateFrom || String(b.created_at).slice(0, 10) >= dateFrom) && (!dateTo || String(b.created_at).slice(0, 10) <= dateTo)).filter((b) => statusFilter === 'all' || b.liability_status === statusFilter).map((b) => [b.receipt_ref, String(b.created_at).slice(0, 10), b.student_name, b.admission_number, catalogue.find((c) => c.id === b.item_id)?.name || 'Apparatus', String(b.qty_broken), Number(b.total_cost).toFixed(2), String(b.liability_status || '').replace('_', ' '), b.extended_due_date || b.original_due_date || '-']);
       return { title: 'Breakages, Waivers & Surcharges Report', columns, rows };
     }
     const columns = ['Date', 'Time', 'Lab Room', 'Teacher', 'Type', 'Title / Nature', 'Students', 'Status', 'Session Summary'];
-    const rows = bookings
-      .filter((b) => (!dateFrom || b.booking_date >= dateFrom) && (!dateTo || b.booking_date <= dateTo))
-      .filter((b) => labFilter === 'all' || b.lab_id === labFilter)
-      .filter((b) => statusFilter === 'all' || b.status === statusFilter)
-      .map((b) => [b.booking_date, `${String(b.start_time).slice(0, 5)}-${String(b.end_time).slice(0, 5)}`, labs.find((l) => l.id === b.lab_id)?.name || 'Lab', staff.find((s) => s.id === b.teacher_id)?.full_name || 'Teacher', b.session_type, `${b.title}${b.experiment_nature ? ` (${b.experiment_nature})` : ''}`, String(b.student_count), b.status, b.session_summary || '-']);
+    const rows = bookings.filter((b) => (!dateFrom || b.booking_date >= dateFrom) && (!dateTo || b.booking_date <= dateTo)).filter((b) => labFilter === 'all' || b.lab_id === labFilter).filter((b) => statusFilter === 'all' || b.status === statusFilter).map((b) => [b.booking_date, `${String(b.start_time).slice(0, 5)}-${String(b.end_time).slice(0, 5)}`, labs.find((l) => l.id === b.lab_id)?.name || 'Lab', staff.find((s) => s.id === b.teacher_id)?.full_name || 'Teacher', b.session_type, `${b.title}${b.experiment_nature ? ` (${b.experiment_nature})` : ''}`, String(b.student_count), b.status, b.session_summary || '-']);
     return { title: 'Laboratory Sessions & Practicals Report', columns, rows };
   }, [reportType, dateFrom, dateTo, labFilter, statusFilter, catalogue, batches, labs, breakages, bookings, staff]);
-
-  const handleExportPdf = () => {
-    setExporting(true);
-    setTimeout(() => {
-      downloadReportPdf({ school, title: reportData.title, subtitle: `Filters — From: ${dateFrom || 'Start'} To: ${dateTo || 'Present'} | Rows: ${reportData.rows.length}`, columns: reportData.columns, rows: reportData.rows, filename: `${(school?.name || 'Maabara').replace(/\s+/g, '_')}_${reportType}_report` });
-      setExporting(false);
-    }, 600);
-  };
 
   return (
     <div className="space-y-5">
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-bold text-slate-900">Generate Filtered School Reports</h2>
-          <div className="flex gap-2">
-            <button onClick={handleExportPdf} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><FileDown className="w-4 h-4" /> Download PDF</button>
-            <button onClick={() => downloadCsv({ columns: reportData.columns, rows: reportData.rows, filename: `${reportType}_report` })} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"><FileSpreadsheet className="w-4 h-4" /> Export CSV</button>
-          </div>
-        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-bold text-slate-900">Generate Filtered School Reports</h2><div className="flex gap-2"><button onClick={() => { setExporting(true); setTimeout(() => { downloadReportPdf({ school, title: reportData.title, subtitle: `Filters — From: ${dateFrom || 'Start'} To: ${dateTo || 'Present'} | Rows: ${reportData.rows.length}`, columns: reportData.columns, rows: reportData.rows, filename: `${(school?.name || 'Maabara').replace(/\s+/g, '_')}_${reportType}_report` }); setExporting(false); }, 600); }} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><FileDown className="w-4 h-4" /> Download PDF</button><button onClick={() => downloadCsv({ columns: reportData.columns, rows: reportData.rows, filename: `${reportType}_report` })} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"><FileSpreadsheet className="w-4 h-4" /> Export CSV</button></div></div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <select value={reportType} onChange={(e) => { setReportType(e.target.value); setStatusFilter('all'); }} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"><option value="sessions">Lab Visits &amp; Practical Summaries</option><option value="inventory">Master Inventory &amp; Locations</option><option value="breakages">Breakages &amp; Surcharges</option></select>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs" /><input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
           <select value={labFilter} onChange={(e) => setLabFilter(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"><option value="all">All Labs / Rooms</option>{labs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
-            <option value="all">All Statuses / Categories</option>
-            {reportType === 'sessions' && <><option value="completed">Completed</option><option value="approved">Approved</option><option value="pending">Pending</option></>}
-            {reportType === 'inventory' && <><option value="apparatus">Apparatus</option><option value="reagent">Reagents</option></>}
-            {reportType === 'breakages' && <><option value="surcharged_pending">Pending Surcharge</option><option value="surcharged_cleared">Cleared</option><option value="waived">Waived</option><option value="accidental">Accidental</option></>}
-          </select>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"><option value="all">All Statuses / Categories</option>{reportType === 'sessions' && <><option value="completed">Completed</option><option value="approved">Approved</option><option value="pending">Pending</option></>}{reportType === 'inventory' && <><option value="apparatus">Apparatus</option><option value="reagent">Reagents</option></>}{reportType === 'breakages' && <><option value="surcharged_pending">Pending Surcharge</option><option value="surcharged_cleared">Cleared</option><option value="waived">Waived</option><option value="accidental">Accidental</option></>}</select>
         </div>
       </div>
-
       {exporting ? <div className="bg-white rounded-2xl border border-slate-200"><EffervescentFlask label={`Preparing ${school?.name || ''} PDF Report...`} size={135} /></div> : (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center"><span className="text-xs font-bold text-slate-700">{school?.name} — {reportData.title}</span><span className="text-xs text-slate-500">{reportData.rows.length} rows</span></div>
-          <div className="overflow-x-auto"><table className="w-full text-left border-collapse text-xs"><thead><tr className="bg-sky-50 text-slate-800">{reportData.columns.map((c, i) => <th key={i} className="px-3.5 py-2.5 font-bold border-b border-slate-200 whitespace-nowrap">{c}</th>)}</tr></thead><tbody>{reportData.rows.length === 0 ? <tr><td colSpan={reportData.columns.length} className="px-4 py-8 text-center text-slate-400">No matching records.</td></tr> : reportData.rows.map((r, i) => <tr key={i} className="hover:bg-slate-50 border-b border-slate-100">{r.map((cell, j) => <td key={j} className="px-3.5 py-2.5 text-slate-700">{cell}</td>)}</tr>)}</tbody></table></div>
-        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center"><span className="text-xs font-bold text-slate-700">{school?.name} — {reportData.title}</span><span className="text-xs text-slate-500">{reportData.rows.length} rows</span></div><div className="overflow-x-auto"><table className="w-full text-left border-collapse text-xs"><thead><tr className="bg-sky-50 text-slate-800">{reportData.columns.map((c, i) => <th key={i} className="px-3.5 py-2.5 font-bold border-b border-slate-200 whitespace-nowrap">{c}</th>)}</tr></thead><tbody>{reportData.rows.length === 0 ? <tr><td colSpan={reportData.columns.length} className="px-4 py-8 text-center text-slate-400">No matching records.</td></tr> : reportData.rows.map((r, i) => <tr key={i} className="hover:bg-slate-50 border-b border-slate-100">{r.map((cell, j) => <td key={j} className="px-3.5 py-2.5 text-slate-700">{cell}</td>)}</tr>)}</tbody></table></div></div>
       )}
     </div>
   );
 }
 
 // ============================================================================
-// 13. ADMIN SCHOOL SETTINGS, LABS & ZERO-EMAIL STAFF LOGIN GENERATION TAB
+// 12. ADMIN SCHOOL SETTINGS, LABS & SEQUENTIAL STAFF ID GENERATOR (ADMIN ONLY)
 // ============================================================================
 function AdminSettingsTab({ ctx }) {
-  const { school, labs, staff, refreshAll, notify } = ctx;
+  const { school, profile, labs, staff, refreshAll, notify } = ctx;
   const [schoolName, setSchoolName] = useState(school?.name || '');
   const [motto, setMotto] = useState(school?.motto_or_address || '');
   const [newLabName, setNewLabName] = useState('');
@@ -1879,11 +1509,9 @@ function AdminSettingsTab({ ctx }) {
     e.preventDefault();
     setCreatingStaff(true);
     try {
-      const rolePrefix = staffForm.role === 'main_tech' ? 'MT' : staffForm.role === 'assistant_tech' ? 'AT' : staffForm.role === 'admin' ? 'AD' : 'T';
-      const baseCode = (school?.school_code || 'M2').replace(/[^a-zA-Z0-9-]/g, '').toUpperCase();
-      const suffix = Math.floor(100 + Math.random() * 900);
-      const generatedLoginId = `${baseCode}-${rolePrefix}${suffix}`;
-      const sysEmail = toSystemEmail(generatedLoginId);
+      const nextStaffId = generateNextStaffId(staff, staffForm.role);
+      const schoolCode = school?.school_code || 'M2';
+      const sysEmail = buildStaffAuthEmail(schoolCode, nextStaffId);
 
       const tempClient = createStaffAuthClient();
       const { data, error } = await tempClient.auth.signUp({ email: sysEmail, password: staffForm.password });
@@ -1893,16 +1521,17 @@ function AdminSettingsTab({ ctx }) {
       const { error: rpcErr } = await supabase.rpc('admin_create_staff_profile', {
         p_user_id: data.user.id,
         p_full_name: staffForm.full_name.trim(),
-        p_login_id: generatedLoginId,
+        p_staff_id: nextStaffId,
+        p_login_id: `${schoolCode}-${nextStaffId}`,
         p_email: sysEmail,
         p_role: staffForm.role
       });
       if (rpcErr) throw rpcErr;
 
-      setLastCreatedLogin({ label: staffForm.full_name.trim(), loginId: generatedLoginId, role: staffForm.role });
+      setLastCreatedLogin({ label: staffForm.full_name.trim(), staffId: nextStaffId, schoolCode, role: staffForm.role });
       setStaffForm({ full_name: '', password: '', role: 'teacher' });
       await refreshAll();
-      notify(`Created Login ID: ${generatedLoginId}`);
+      notify(`Created Staff ID: ${nextStaffId}`);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -1914,9 +1543,10 @@ function AdminSettingsTab({ ctx }) {
     <div className="grid lg:grid-cols-2 gap-6">
       <form onSubmit={updateSchool} autoComplete="off" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
         <div className="flex items-center gap-2 font-bold text-sm"><Building className="w-4 h-4 text-cyan-700" /><h2>School Details &amp; Registration Info</h2></div>
-        <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-          <div><span className="text-slate-500 block">Reg Number</span><strong className="font-mono text-slate-900">{school?.reg_number}</strong></div>
-          <div><span className="text-slate-500 block">Admin Login ID</span><strong className="font-mono text-cyan-800">{school?.school_code}</strong></div>
+        <div className="grid grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+          <div><span className="text-slate-500 block">Reg No.</span><strong className="font-mono text-slate-900">{school?.reg_number}</strong></div>
+          <div><span className="text-slate-500 block">School Code</span><strong className="font-mono text-cyan-800">{school?.school_code}</strong></div>
+          <div><span className="text-slate-500 block">Your Staff ID</span><strong className="font-mono text-slate-900">{profile?.staff_id || 'ADM-001'}</strong></div>
         </div>
         <div><label className="block text-xs font-semibold mb-1">School Name (Shown on Reports)</label><input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
         <div><label className="block text-xs font-semibold mb-1">Motto / Address</label><input value={motto} onChange={(e) => setMotto(e.target.value)} placeholder="P.O. Box 123 — Motto" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
@@ -1929,35 +1559,32 @@ function AdminSettingsTab({ ctx }) {
           <input value={newLabName} onChange={(e) => setNewLabName(e.target.value)} placeholder="e.g. Senior Chemistry Lab" className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           <button className="inline-flex items-center gap-1 rounded-xl bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"><Plus className="w-4 h-4" /> Add</button>
         </form>
-        <div className="space-y-2">
-          {labs.map((l) => (
-            <div key={l.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-              <span className="font-semibold">{l.name}</span>
-              <button onClick={async () => { if (window.confirm('Remove lab?')) { await supabase.from('labs').delete().eq('id', l.id); await refreshAll(); } }} className="text-rose-500 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
-            </div>
-          ))}
-        </div>
+        <div className="space-y-2">{labs.map((l) => (<div key={l.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"><span className="font-semibold">{l.name}</span><button onClick={async () => { if (window.confirm('Remove lab?')) { await supabase.from('labs').delete().eq('id', l.id); await refreshAll(); } }} className="text-rose-500 cursor-pointer"><Trash2 className="w-4 h-4" /></button></div>))}</div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 lg:col-span-2 space-y-4">
-        <div className="flex items-center gap-2 font-bold text-sm"><UserPlus className="w-4 h-4 text-cyan-700" /><h2>Create &amp; Manage Staff Logins (Zero Email Required)</h2></div>
+        <div className="flex items-center gap-2 font-bold text-sm"><UserPlus className="w-4 h-4 text-cyan-700" /><h2>Register Staff &amp; Auto-Generate School Staff IDs</h2></div>
         <form onSubmit={createStaff} autoComplete="off" className="grid sm:grid-cols-4 gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
           <input autoComplete="off" name="m2_staff_label" required value={staffForm.full_name} onChange={(e) => setStaffForm({ ...staffForm, full_name: e.target.value })} placeholder="Staff Label (e.g. Chemistry Teacher 1)" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
           <input type="password" autoComplete="new-password" name="m2_staff_pass_new" required minLength={6} value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} placeholder="Password (min 6 chars)" className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white" />
           <select value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })} className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
-            <option value="teacher">Teacher</option><option value="main_tech">Main Lab Tech</option><option value="assistant_tech">Asst. Lab Tech</option><option value="admin">School Admin</option>
+            <option value="teacher">Teacher (TCH-xxx)</option>
+            <option value="main_tech">Main Lab Tech (MT-xxx)</option>
+            <option value="assistant_tech">Asst. Lab Tech (AT-xxx)</option>
+            <option value="admin">School Admin (ADM-xxx)</option>
           </select>
-          <button disabled={creatingStaff} className="rounded-lg bg-cyan-700 text-white text-xs font-semibold px-3 py-2 cursor-pointer">{creatingStaff ? 'Generating...' : 'Generate Login ID'}</button>
+          <button disabled={creatingStaff} className="rounded-lg bg-cyan-700 text-white text-xs font-semibold px-3 py-2 cursor-pointer">{creatingStaff ? 'Generating...' : 'Create Staff ID'}</button>
         </form>
 
         {lastCreatedLogin && (
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2">
             <span>
-              Created <strong>{lastCreatedLogin.label}</strong> ({lastCreatedLogin.role}) — System Login ID:{' '}
-              <strong className="font-mono text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-300">{lastCreatedLogin.loginId}</strong>
+              Created <strong>{lastCreatedLogin.label}</strong> ({lastCreatedLogin.role}) — School Code:{' '}
+              <strong className="font-mono">{lastCreatedLogin.schoolCode}</strong> • Staff ID:{' '}
+              <strong className="font-mono text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-300">{lastCreatedLogin.staffId}</strong>
             </span>
-            <button type="button" onClick={() => { navigator.clipboard?.writeText(lastCreatedLogin.loginId); notify('Login ID copied!'); }} className="inline-flex items-center gap-1 text-emerald-800 font-semibold cursor-pointer">
-              <Copy className="w-3.5 h-3.5" /> Copy ID
+            <button type="button" onClick={() => { navigator.clipboard?.writeText(`School Code: ${lastCreatedLogin.schoolCode} | Staff ID: ${lastCreatedLogin.staffId}`); notify('Credentials copied!'); }} className="inline-flex items-center gap-1 text-emerald-800 font-semibold cursor-pointer">
+              <Copy className="w-3.5 h-3.5" /> Copy Login Info
             </button>
           </div>
         )}
@@ -1967,7 +1594,7 @@ function AdminSettingsTab({ ctx }) {
             <div key={st.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs font-bold truncate">{st.full_name}</p>
-                <p className="text-[11px] font-mono text-cyan-800 truncate">ID: {st.login_id || st.email}</p>
+                <p className="text-[11px] font-mono text-cyan-800 truncate">Staff ID: {st.staff_id || st.login_id}</p>
               </div>
               <select value={st.role} onChange={async (e) => { await supabase.from('profiles').update({ role: e.target.value }).eq('id', st.id); await refreshAll(); notify('Role updated'); }} className="text-[11px] font-semibold border border-slate-300 rounded-lg px-2 py-1 bg-slate-50">
                 <option value="teacher">Teacher</option><option value="assistant_tech">Asst. Tech</option><option value="main_tech">Main Tech</option><option value="admin">Admin</option>
@@ -1981,7 +1608,7 @@ function AdminSettingsTab({ ctx }) {
 }
 
 // ============================================================================
-// 14. MAIN APPLICATION SHELL (SERVER-VERIFIED OWNER CHECK + TENANT ISOLATION)
+// 13. MAIN APPLICATION SHELL
 // ============================================================================
 function MainApp() {
   const [loading, setLoading] = useState(true);
@@ -2011,32 +1638,18 @@ function MainApp() {
   }, []);
 
   const loadWorkspaceData = useCallback(async (activeSession) => {
-    if (!activeSession?.user) {
-      setProfile(null);
-      setSchool(null);
-      setIsSuperAdmin(false);
-      return;
-    }
+    if (!activeSession?.user) { setProfile(null); setSchool(null); setIsSuperAdmin(false); return; }
     try {
       const [ownerRes, profRes] = await Promise.all([
         supabase.rpc('is_super_admin'),
         supabase.from('profiles').select('*').eq('id', activeSession.user.id).maybeSingle()
       ]);
 
-      const ownerFlag = Boolean(ownerRes.data);
-      setIsSuperAdmin(ownerFlag);
-
-      if (profRes.error) {
-        notify(profRes.error.message, 'error');
-        return;
-      }
+      setIsSuperAdmin(Boolean(ownerRes.data));
+      if (profRes.error) { notify(profRes.error.message, 'error'); return; }
 
       const prof = profRes.data;
-      if (!prof || !prof.school_id) {
-        setProfile(prof || null);
-        setSchool(null);
-        return;
-      }
+      if (!prof || !prof.school_id) { setProfile(prof || null); setSchool(null); return; }
       setProfile(prof);
 
       const [schRes, lRes, sRes, cRes, baRes, bkRes, rqRes, tpRes, prRes, lvRes, brRes] = await Promise.all([
@@ -2066,10 +1679,7 @@ function MainApp() {
 
   const refreshAll = useCallback(async () => {
     const { data: { session: active } } = await supabase.auth.getSession();
-    if (active) {
-      setSession(active);
-      await loadWorkspaceData(active);
-    }
+    if (active) { setSession(active); await loadWorkspaceData(active); }
   }, [loadWorkspaceData]);
 
   useEffect(() => {
@@ -2096,18 +1706,10 @@ function MainApp() {
   const signOut = async () => {
     await supabase.auth.signOut();
     try {
-      Object.keys(localStorage).forEach((k) => {
-        if (k.startsWith('sb-') || k.startsWith('m2_')) localStorage.removeItem(k);
-      });
+      Object.keys(localStorage).forEach((k) => { if (k.startsWith('sb-') || k.startsWith('m2_')) localStorage.removeItem(k); });
       sessionStorage.clear();
-    } catch {
-      // Ignore storage clear errors
-    }
-    setProfile(null);
-    setSchool(null);
-    setSession(null);
-    setIsSuperAdmin(false);
-    setTab('dashboard');
+    } catch { /* ignore */ }
+    setProfile(null); setSchool(null); setSession(null); setIsSuperAdmin(false); setTab('dashboard');
     notify('Signed out safely');
   };
 
@@ -2123,9 +1725,7 @@ function MainApp() {
   if (loading) {
     screenContent = (
       <div className="min-h-screen flex flex-col justify-between bg-slate-950">
-        <div className="flex-1 flex items-center justify-center">
-          <EffervescentFlask label="Loading M² | Maabara Manager..." darkBg={true} size={145} />
-        </div>
+        <div className="flex-1 flex items-center justify-center"><EffervescentFlask label="Loading M² | Maabara Manager..." darkBg={true} size={145} /></div>
         <ClickDraftFooter darkBg={true} />
       </div>
     );
@@ -2136,21 +1736,11 @@ function MainApp() {
       <div className="min-h-screen bg-slate-50 flex flex-col">
         <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-cyan-900/50 px-4 py-2.5">
           <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <AtomLogo animate={false} size={32} darkBg={true} />
-              <div>
-                <span className="text-base font-extrabold">M² <span className="text-cyan-400">|</span> Owner Platform</span>
-                <p className="text-[11px] text-cyan-300">Platform Administrator</p>
-              </div>
-            </div>
-            <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer">
-              <LogOut className="w-3.5 h-3.5" /> Sign Out
-            </button>
+            <div className="flex items-center gap-2.5"><AtomLogo animate={false} size={32} darkBg={true} /><div><span className="text-base font-extrabold">M² <span className="text-cyan-400">|</span> Owner Platform</span><p className="text-[11px] text-cyan-300">Platform Administrator</p></div></div>
+            <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"><LogOut className="w-3.5 h-3.5" /> Sign Out</button>
           </div>
         </header>
-        <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
-          <OwnerPortalTab ctx={ctx} />
-        </main>
+        <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6"><OwnerPortalTab ctx={ctx} /></main>
         <ClickDraftFooter />
       </div>
     );
@@ -2161,12 +1751,8 @@ function MainApp() {
           <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 text-center space-y-4">
             <div className="mx-auto w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold text-lg">M²</div>
             <h2 className="text-base font-extrabold text-slate-900">Account Not Linked to a School</h2>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              This login does not have an active school workspace yet. Please sign out and register your school via <strong>Register School</strong>, or ask your School Admin to generate a staff Login ID.
-            </p>
-            <button onClick={signOut} className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer">
-              Sign Out &amp; Return to Home
-            </button>
+            <p className="text-xs text-slate-600 leading-relaxed">This login does not have an active school workspace yet. Sign out and register your school via <strong>Register School</strong>, or ask your School Admin to generate your Staff ID.</p>
+            <button onClick={signOut} className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer">Sign Out &amp; Return to Home</button>
           </div>
         </div>
         <ClickDraftFooter darkBg={true} />
@@ -2174,32 +1760,24 @@ function MainApp() {
     );
   } else if (school.approval_status !== 'approved' && !isSuperAdmin) {
     const isRejected = school.approval_status === 'rejected';
-    const myLoginId = profile?.login_id || school.school_code;
+    const myStaffId = profile?.staff_id || 'ADM-001';
     screenContent = (
       <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 text-center space-y-4">
             <div className={`mx-auto w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-lg ${isRejected ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'}`}>M²</div>
             <h1 className="text-lg font-extrabold text-slate-900">{isRejected ? 'Registration Declined' : 'Pending Owner Approval'}</h1>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {isRejected
-                ? `The registration for ${school.name} was not approved. Contact Click & Draft for assistance.`
-                : `${school.name} is registered and awaiting owner approval. Save your Login ID below so you can sign in once activated!`}
-            </p>
+            <p className="text-xs text-slate-600 leading-relaxed">{isRejected ? `The registration for ${school.name} was not approved. Contact Click & Draft for assistance.` : `${school.name} is registered and awaiting owner approval. Save your School Code & Staff ID below to log in once activated!`}</p>
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span><strong>Your System Login ID:</strong> <span className="font-mono text-cyan-800 font-bold">{myLoginId}</span></span>
-                <button type="button" onClick={() => { navigator.clipboard?.writeText(myLoginId); notify('Login ID copied!'); }} className="text-cyan-700 font-semibold inline-flex items-center gap-1 cursor-pointer">
-                  <Copy className="w-3.5 h-3.5" /> Copy
-                </button>
+                <span><strong>School Code:</strong> <span className="font-mono text-cyan-800 font-bold">{school.school_code}</span></span>
+                <button type="button" onClick={() => { navigator.clipboard?.writeText(`School Code: ${school.school_code} | Staff ID: ${myStaffId}`); notify('Login info copied!'); }} className="text-cyan-700 font-semibold inline-flex items-center gap-1 cursor-pointer"><Copy className="w-3.5 h-3.5" /> Copy</button>
               </div>
+              <p><strong>Admin Staff ID:</strong> <span className="font-mono font-bold">{myStaffId}</span></p>
               <p><strong>School Reg No.:</strong> <span className="font-mono font-bold">{school.reg_number}</span></p>
               <p className="pt-1 text-slate-500">For activation, share your Reg No. with Click &amp; Draft (+254 727 987 669 / luyashliz@gmail.com).</p>
             </div>
-            <div className="flex gap-2">
-              <button onClick={refreshAll} className="flex-1 rounded-xl bg-slate-900 py-2 text-xs font-semibold text-white cursor-pointer">Check Status</button>
-              <button onClick={signOut} className="flex-1 rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 cursor-pointer">Sign Out</button>
-            </div>
+            <div className="flex gap-2"><button onClick={refreshAll} className="flex-1 rounded-xl bg-slate-900 py-2 text-xs font-semibold text-white cursor-pointer">Check Status</button><button onClick={signOut} className="flex-1 rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 cursor-pointer">Sign Out</button></div>
           </div>
         </div>
         <ClickDraftFooter darkBg={true} />
@@ -2221,15 +1799,8 @@ function MainApp() {
             <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-rose-200 p-6 text-center space-y-4">
               <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-lg">M²</div>
               <h1 className="text-lg font-extrabold text-slate-900">Access Period Ended</h1>
-              <p className="text-xs text-slate-600">
-                Access for <strong>{school?.name}</strong> is paused because the <strong>{planLabel}</strong> period ended on <span className="font-mono font-bold">{school?.subscription_ends_at}</span>. All records remain safely preserved.
-              </p>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1">
-                <p className="font-bold text-slate-800">Renewal / Extension Details:</p>
-                <p className="text-slate-600">• School Reg No.: <strong className="font-mono text-cyan-800">{school?.reg_number}</strong></p>
-                <p className="text-slate-600">• Payment Ref: <strong className="font-mono">{school?.school_code}</strong></p>
-                <p className="text-slate-600">• Contact Click &amp; Draft (+254 727 987 669) to renew or extend.</p>
-              </div>
+              <p className="text-xs text-slate-600">Access for <strong>{school?.name}</strong> is paused because the <strong>{planLabel}</strong> period ended on <span className="font-mono font-bold">{school?.subscription_ends_at}</span>. All records remain safely preserved.</p>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs space-y-1"><p className="font-bold text-slate-800">Renewal / Extension Details:</p><p className="text-slate-600">• School Reg No.: <strong className="font-mono text-cyan-800">{school?.reg_number}</strong></p><p className="text-slate-600">• School Code: <strong className="font-mono">{school?.school_code}</strong></p><p className="text-slate-600">• Contact Click &amp; Draft (+254 727 987 669) to renew or extend.</p></div>
               <button onClick={signOut} className="w-full rounded-xl border border-slate-300 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Sign Out</button>
             </div>
           </div>
@@ -2247,9 +1818,7 @@ function MainApp() {
         { id: 'admin', label: 'School Setup', icon: Settings, roles: ['admin'] }
       ].filter((i) => i.roles.includes(profile.role));
 
-      if (isSuperAdmin) {
-        navItems.push({ id: 'owner', label: 'Owner Console', icon: Crown, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] });
-      }
+      if (isSuperAdmin) navItems.push({ id: 'owner', label: 'Owner Console', icon: Crown, roles: ['admin', 'main_tech', 'assistant_tech', 'teacher'] });
 
       screenContent = (
         <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -2263,12 +1832,12 @@ function MainApp() {
                     <span className="hidden sm:inline-block text-[10px] font-bold uppercase bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 px-2 py-0.5 rounded-full">{String(profile.role || '').replace('_', ' ')}</span>
                     {school?.subscription_plan === 'pro_bono' && <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold uppercase bg-fuchsia-500/20 border border-fuchsia-400/30 text-fuchsia-200 px-2 py-0.5 rounded-full"><Award className="w-3 h-3" /> Pro Bono</span>}
                   </div>
-                  <p className="text-[11px] text-slate-300 truncate">{school?.name} <span className="font-mono text-cyan-300">({school?.reg_number})</span></p>
+                  <p className="text-[11px] text-slate-300 truncate">{school?.name} • <span className="font-mono text-cyan-300">{school?.school_code}</span></p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <InstallPwaButton darkBg={true} />
-                <span className="hidden md:inline text-xs font-mono text-cyan-200 mr-1">{profile.login_id || profile.full_name}</span>
+                <span className="hidden md:inline text-xs font-mono text-cyan-200 mr-1">{profile.staff_id || profile.full_name}</span>
                 <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"><LogOut className="w-3.5 h-3.5" /><span className="hidden sm:inline">Sign Out</span></button>
               </div>
             </div>
@@ -2300,7 +1869,7 @@ function MainApp() {
             {tab === 'breakages' && <BreakagesTab ctx={ctx} />}
             {tab === 'procurement' && <ProcurementTab ctx={ctx} />}
             {tab === 'reports' && <ReportsTab ctx={ctx} />}
-            {tab === 'admin' && <AdminSettingsTab ctx={ctx} />}
+            {tab === 'admin' && profile.role === 'admin' && <AdminSettingsTab ctx={ctx} />}
             {tab === 'owner' && isSuperAdmin && <OwnerPortalTab ctx={ctx} />}
           </main>
 
