@@ -12,7 +12,7 @@ export default defineConfig({
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Maabara Manager',
-        short_name: 'M²',
+        short_name: 'Maabara',
         description: 'School Science Laboratory Catalogue, Scheduling & Accountability System',
         theme_color: '#0f172a',
         background_color: '#f0f9ff',
